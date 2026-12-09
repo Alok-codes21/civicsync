@@ -21,6 +21,11 @@ function num(value, fallback, min, max) {
   if (!Number.isFinite(n)) return fallback
   return Math.min(Math.max(n, min), max)
 }
+/* req.ip is the visitor on the deployed demo: the hosting wrapper rewrites X-Forwarded-For
+   from the Cloudflare edge address before the API sees it, and the API trusts only that
+   loopback hop. A caller-supplied chain is discarded there, so this cannot be spoofed to
+   escape a limit. It is a proxy address only if the edge headers are missing, which is why
+   no limit here is keyed on the connection alone. */
 function clientIp(req) { return req.ip || (req.socket && req.socket.remoteAddress) || 'unknown' }
 
 function mount({ app, db, hashToken, mailer = require('./mailer.cjs') }) {
@@ -40,8 +45,14 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs') }) {
   const maxAttempts = num(process.env.OTP_MAX_ATTEMPTS, 5, 3, 10)
   const resendMs = num(process.env.OTP_RESEND_SECONDS, 60, 30, 600) * 1000
   const perEmailHour = 5
-  const perIpHour = 20
-  const perIpVerifyQuarter = 30
+  // Sends are capped per address first. The per-connection cap is deliberately
+  // generous: on a shared demo link several visitors can sit behind one address
+  // (a classroom, a phone network's NAT), and one of them must never use up
+  // another's allowance.
+  const perIpHour = 60
+  // Verify attempts are counted per address AND per connection, so someone
+  // mistyping codes for their own account cannot lock out anyone else.
+  const perClientVerifyQuarter = 12
 
   const emailSends = new Map()
   const ipSends = new Map()
@@ -124,12 +135,13 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs') }) {
     const email = accounts.normalizeEmail(req.body && req.body.email)
     const code = typeof (req.body && req.body.code) === 'string' ? req.body.code.trim() : ''
     if (!email || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'Email and the 6-digit code are required' })
-    const waitSec = tooMany(ipVerifies, clientIp(req), 15 * 60 * 1000, perIpVerifyQuarter)
+    const verifyKey = `${clientIp(req)}|${email}`
+    const waitSec = tooMany(ipVerifies, verifyKey, 15 * 60 * 1000, perClientVerifyQuarter)
     if (waitSec) {
       res.set('Retry-After', String(waitSec))
       return res.status(429).json({ error: 'Too many code attempts. Please wait and try again.', retryAfterSec: waitSec })
     }
-    record(ipVerifies, clientIp(req), Date.now())
+    record(ipVerifies, verifyKey, Date.now())
     const invalid = () => res.status(401).json({ error: 'That code is not valid. Request a new code.' })
     const row = db.prepare('SELECT * FROM email_otps WHERE email=?').get(email)
     if (!row) return invalid()

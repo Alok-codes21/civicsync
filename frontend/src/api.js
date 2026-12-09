@@ -1,7 +1,10 @@
 const BASE = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
-let token='';export let storageUnavailable=false;try{token=sessionStorage.getItem('civicsync.token')||'';}catch{storageUnavailable=true;}
+// The session is kept in localStorage so a signed-in citizen stays signed in across tabs,
+// reloads and browser restarts. Builds before 10 Dec 2026 wrote it to sessionStorage; that
+// value is migrated once on first load, so nobody is signed out by the upgrade.
+let token='';export let storageUnavailable=false;try{token=localStorage.getItem('civicsync.token')||'';const legacy=sessionStorage.getItem('civicsync.token');if(!token&&legacy){token=legacy;localStorage.setItem('civicsync.token',legacy);}if(legacy)sessionStorage.removeItem('civicsync.token');}catch{storageUnavailable=true;}
 export function getToken(){return token;}
-export function setToken(value) { token = value || ''; try{if(token) sessionStorage.setItem('civicsync.token',token); else sessionStorage.removeItem('civicsync.token');storageUnavailable=false;}catch{storageUnavailable=true;} }
+export function setToken(value) { token = value || ''; try{if(token) localStorage.setItem('civicsync.token',token); else localStorage.removeItem('civicsync.token');storageUnavailable=false;}catch{storageUnavailable=true;} }
 export async function api(path, { method='GET', body, headers={}, signal }={}) {
  const requestToken=token;
  const response=await fetch(`${BASE}/api${path}`, {method,signal,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`} : {}),...headers},...(body?{body:JSON.stringify(body)}:{})});

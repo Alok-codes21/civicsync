@@ -47,7 +47,15 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
   db.exec("UPDATE complaints SET latestUpdate='Legacy demo record: historical evidence and verification claims are unverified.' WHERE author='' AND latestUpdate LIKE '%verif%'")
   if (process.env.DEMO_MODE === 'true') {
     const users = [['alok','Citizen','citizen'],['citizen2','Second citizen','citizen'],['verma','Verma (demo officer)','official'],['sharma','Sharma (demo officer)','official'],['reviewer','Independent demo reviewer','reviewer'],['supervisor','Demo supervisor','supervisor'],['assisted','Assisted reporting desk','intake']]
-    for (const [u,n,r] of users) if (!db.prepare('SELECT 1 FROM users WHERE username=?').get(u)) db.prepare('INSERT INTO users(username,passhash,name,role) VALUES (?,?,?,?)').run(u,hashPassword('demo123'),n,r)
+    // This repository is public, so a fixed demo password for a staff role means anyone
+    // reading it can sign in as a municipal officer on any shared demo. A deployment that
+    // other people can reach sets PUBLIC_DEMO=true: staff sample accounts are then not
+    // created at all, and real staff accounts are provisioned by an operator.
+    const publicDemo = process.env.PUBLIC_DEMO === 'true'
+    const staff = users.filter(([, , r]) => r !== 'citizen')
+    const seeded = publicDemo ? users.filter(([, , r]) => r === 'citizen') : users
+    if (publicDemo && staff.length) console.warn('PUBLIC_DEMO: staff sample accounts are not created; provision real staff accounts with scripts/provision-user.cjs')
+    for (const [u,n,r] of seeded) if (!db.prepare('SELECT 1 FROM users WHERE username=?').get(u)) db.prepare('INSERT INTO users(username,passhash,name,role) VALUES (?,?,?,?)').run(u,hashPassword('demo123'),n,r)
     if (process.env.DEMO_GHAZIABAD_ROUTES === 'true') for (const r of reference.demoRoutes()) db.prepare('INSERT OR IGNORE INTO routes VALUES (?,?,?,?,?,0)').run(r.ward,r.category,r.dept,r.officer,r.supervisor)
     if (process.env.DEMO_ROUTES === 'true') for (const ward of DEMO_WARDS) for (const [category,dept] of Object.entries(DEPARTMENTS)) db.prepare('INSERT OR IGNORE INTO routes VALUES (?,?,?,?,?,0)').run(ward,category,dept,'verma','supervisor')
   }

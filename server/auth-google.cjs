@@ -160,8 +160,10 @@ function mount({ app, db, hashToken }) {
     if (!isConfigured()) return res.status(503).json({ error: 'Google sign-in is not configured on this server' })
     const now = Date.now()
     const ip = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown'
+    // Generous per-connection cap: several visitors can share one address on a demo
+    // link, and a Google start costs nothing, so one visitor must not lock the rest out.
     const recent = (starts.get(ip) || []).filter(ts => now - ts < 10 * 60 * 1000)
-    if (recent.length >= 30) {
+    if (recent.length >= 120) {
       res.set('Retry-After', String(Math.ceil((recent[0] + 10 * 60 * 1000 - now) / 1000)))
       return res.status(429).json({ error: 'Too many sign-in attempts. Please wait a few minutes.' })
     }
