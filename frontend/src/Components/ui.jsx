@@ -12,6 +12,15 @@ export const Logo = ({ sub, onClick }) => (
   </button>
 );
 
+import { strings } from "../strings";
+
+export const Skeleton = ({ rows = 3 }) => (
+  <div className="skeleton-card" role="status" aria-live="polite">
+    <span className="sr-only">{strings(document.documentElement.lang).loading}</span>
+    {Array.from({ length: rows }).map((_, i) => <span key={i} className="skeleton-line" style={{ width: `${92 - i * 12}%` }} />)}
+  </div>
+);
+
 export const ThemeBtn = ({ theme, toggle }) => (
   <button className="icon-btn" onClick={toggle} aria-label="Toggle theme">
     {theme === "light" ? <LuMoon /> : <LuSun />}
@@ -24,11 +33,12 @@ export const PriorityBadge = ({ p }) => <span className={`badge b-${slug(p)}`}>{
 export const LevelBadge = ({ l, plain }) =>
   plain ? <span style={{ fontSize: 12 }} className="muted">{l}</span> : <span className="badge b-level">{l}</span>;
 
-export function CitizenShell({ page, go, theme, toggle, children, complaints = [], drafts = [], auth, onSignOut }) {
+export function CitizenShell({ page, go, theme, toggle, children, complaints = [], drafts = [], auth, onSignOut, lang = "en" }) {
+  const s = strings(lang);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [grievanceNotifications, setGrievanceNotifications] = useState([]);
-  const links = [["landing", "Home"], ["report", "Report"], ["mine", "My Complaints"], ["drafts", "Drafts"], ["public", "Public"]];
+  const links = [["landing", s.home], ["report", s.report], ["mine", s.myComplaints], ["drafts", s.drafts], ["public", s.public]];
   const toggleNotifications = () => {
     if (notificationsOpen) {
       setNotificationsOpen(false);
@@ -77,9 +87,9 @@ export function CitizenShell({ page, go, theme, toggle, children, complaints = [
               <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={page === k || (k === "mine" && page === "detail") ? "active" : ""}>{l}</Link>
             ))}
             <span className="sp" />
-            <Link to="/operations" className="btn sm">Metrics</Link><Link to="/service" className="btn sm">Service info</Link><ThemeBtn theme={theme} toggle={toggle} />
+            <Link to="/operations" className="btn sm">{s.metrics}</Link><Link to="/service" className="btn sm">{s.serviceInfo}</Link><ThemeBtn theme={theme} toggle={toggle} />
             <div className="notification-wrap">
-              <button className="icon-btn" aria-label="Notifications" aria-expanded={notificationsOpen}
+              <button className="icon-btn" aria-label={s.notifications} aria-expanded={notificationsOpen}
                 aria-controls="notification-panel" onClick={toggleNotifications}>
                 <LuBell />{notifications.length > 0 && <span className="dot" />}
               </button>
@@ -120,32 +130,33 @@ export function CitizenShell({ page, go, theme, toggle, children, complaints = [
   );
 }
 
-export function OfficialShell({ page, go, theme, toggle, children, onSignOut, auth }) {
+export function OfficialShell({ page, go, theme, toggle, children, onSignOut, auth, lang = "en" }) {
+  const s = strings(lang);
   const nav = [
-    ["overview", "Overview", LuLayoutDashboard],
-    ["assigned", "Assigned Complaints", LuListChecks],
-    ["escalation", "Escalation Center", LuTriangleAlert],
-    ["public", "Public Dashboard", LuGlobe],
+    ["overview", s.overview, LuLayoutDashboard],
+    ["assigned", s.assigned, LuListChecks],
+    ["escalation", s.escalation, LuTriangleAlert],
+    ["public", s.publicDashboard, LuGlobe],
   ];
   return (
     <div className="o-shell">
       <aside className="side">
         <Logo sub="Official Console" onClick={() => go("landing")} />
-        <nav><Link to="/operations" className="item">Complaint insights</Link><Link to="/service" className="item">Service info</Link>
+        <nav><Link to="/operations" className="item">{s.complaintInsights}</Link><Link to="/service" className="item">{s.serviceInfo}</Link>
           {nav.map(([k, l, I]) => (
             <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={page === k ? "active" : ""}><I size={18} /> {l}</Link>
           ))}
         </nav>
         <div className="signed">
-          <small>Signed in as</small>
+          <small>{s.signedInAs}</small>
           <b>{auth?.name || auth?.username || "Staff"}</b><small>{auth?.role}</small>
           <div className="row">
-            {auth?.role==='intake'&&<Link to="/report" className="btn">Assisted intake</Link>}<button className="so" onClick={onSignOut}><LuLogOut /> Sign out</button>
+            {auth?.role==='intake'&&<Link to="/report" className="btn">{s.assistedIntake}</Link>}<button className="so" onClick={onSignOut}><LuLogOut /> {s.signOut}</button>
             <ThemeBtn theme={theme} toggle={toggle} />
           </div>
         </div>
       </aside>
-      <nav className="official-mobile-nav" aria-label="Official dashboard"><Link to="/service" className="btn sm">Service info</Link><Link to="/operations" className="btn sm">Complaint insights</Link>{auth?.role==='intake'&&<Link to="/report" className="btn sm">Assisted intake</Link>}<button className="btn sm" aria-label="Sign out (mobile)" onClick={onSignOut}>Sign out</button><ThemeBtn theme={theme} toggle={toggle}/>
+      <nav className="official-mobile-nav" aria-label="Official dashboard"><Link to="/service" className="btn sm">{s.serviceInfo}</Link><Link to="/operations" className="btn sm">{s.complaintInsights}</Link>{auth?.role==='intake'&&<Link to="/report" className="btn sm">{s.assistedIntake}</Link>}<button className="btn sm" aria-label={s.signOut} onClick={onSignOut}>{s.signOut}</button><ThemeBtn theme={theme} toggle={toggle}/>
         {nav.map(([key, label, Icon]) => (
           <button key={key} className={`btn sm ${page === key ? "soft" : ""}`} onClick={() => go(key)}>
             <Icon size={15} /> {label}

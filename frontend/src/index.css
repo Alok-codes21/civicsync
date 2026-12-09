@@ -466,3 +466,13 @@ fieldset { border:1px solid var(--line); border-radius:12px; padding:16px; min-w
   .landing-actions{margin-left:auto}
   .landing-actions .btn.primary{padding:8px 12px;font-size:13px}
 }
+
+/* skeletons and dismissible messages */
+.skeleton-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;display:grid;gap:10px}
+.skeleton-line{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--surface-2),var(--border),var(--surface-2));background-size:200% 100%;animation:sk 1.2s ease-in-out infinite}
+@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (prefers-reduced-motion: reduce){.skeleton-line{animation:none}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.storage-alert{position:relative;padding-right:44px}
+.alert-x{position:absolute;top:6px;right:6px;min-height:32px;min-width:32px;background:none;border:none;color:inherit;font-size:18px;line-height:1;border-radius:6px}
+.alert-x:hover{background:var(--accent-soft)}
