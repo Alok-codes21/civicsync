@@ -125,7 +125,6 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
             {links.map(([k, l]) => (
               <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={(page === k || (k === "mine" && page === "detail") ? "active" : "") + (k === "public" ? " desk-only" : "")}>{l}</Link>
             ))}
-            {!auth && <Link to="/" className="btn sm">{s.signIn}</Link>}
             <span className="sp" />
             <Link to="/operations" className="btn sm desk-only">{s.metrics}</Link><Link to="/service" className="btn sm desk-only">{s.serviceInfo}</Link>
             <div className="more-wrap mob-only">
