@@ -27,8 +27,19 @@ export const ThemeBtn = ({ theme, toggle }) => (
 );
 
 const slug = (s) => s.toLowerCase().replace(/\s+/g, "");
-export const StatusBadge = ({ s }) => <span className={`badge dotted b-${slug(s)}`}>{s}</span>;
-export const PriorityBadge = ({ p }) => <span className={`badge b-${slug(p)}`}>{p}</span>;
+const STATUS_KEYS = { "Routing Review": "routing", Assigned: "assigned", "In Progress": "inprogress", "Verification Pending": "verification", Overdue: "overdue", Escalated: "escalated", Resolved: "resolved", Reopened: "reopened" };
+const PRIORITY_KEYS = { High: "high", Medium: "medium", Low: "low" };
+const uiStrings = () => strings(document.documentElement.lang || "en");
+export function statusLabel(value) {
+  const t = uiStrings();
+  return (value && t.status && t.status[STATUS_KEYS[value]]) || value;
+}
+export function priorityLabel(value) {
+  const t = uiStrings();
+  return (value && t.priority && t.priority[PRIORITY_KEYS[value]]) || value;
+}
+export const StatusBadge = ({ s }) => <span className={`badge dotted b-${slug(s)}`}>{statusLabel(s)}</span>;
+export const PriorityBadge = ({ p }) => <span className={`badge b-${slug(p)}`}>{priorityLabel(p)}</span>;
 export const LevelBadge = ({ l, plain }) =>
   plain ? <span style={{ fontSize: 12 }} className="muted">{l}</span> : <span className="badge b-level">{l}</span>;
 
@@ -91,7 +102,7 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
     <>
       <header className="c-nav">
         <div className="in">
-          <Logo sub="Citizen Portal" onClick={() => go("landing")} />
+          <Logo sub={s.portalCitizen} onClick={() => go("landing")} />
           <div className="c-links">
             {links.map(([k, l]) => (
               <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={(page === k || (k === "mine" && page === "detail") ? "active" : "") + (k === "public" ? " desk-only" : "")}>{l}</Link>
@@ -164,7 +175,7 @@ export function OfficialShell({ page, go, theme, toggle, toggleLang, children, o
   return (
     <div className="o-shell">
       <aside className="side">
-        <Logo sub="Official Console" onClick={() => go("landing")} />
+        <Logo sub={s.portalOfficial} onClick={() => go("landing")} />
         <nav><Link to="/operations" className="item">{s.complaintInsights}</Link><Link to="/service" className="item">{s.serviceInfo}</Link>
           {nav.map(([k, l, I]) => (
             <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={page === k ? "active" : ""}><I size={18} /> {l}</Link>

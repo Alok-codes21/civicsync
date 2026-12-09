@@ -5,7 +5,8 @@ import {
   LuDownload, LuBuilding2, LuUser,
 } from "react-icons/lu";
 import { complaints, categories } from "./data";
-import { StatusBadge, PriorityBadge, LevelBadge } from "./ui";
+import { StatusBadge, PriorityBadge, LevelBadge, statusLabel } from "./ui";
+import { strings } from "../strings.js";
 
 const Back = ({ onClick }) => (
   <button className="back" onClick={onClick}><LuArrowLeft /> Back</button>
@@ -344,7 +345,7 @@ export function MyComplaints({ go, list }) {
         <LuSearch /><input aria-label="Search complaints" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by ID, title or category" />
       </div>
       <div className="tabs">
-        {TABS.map((t) => <button key={t} className={`tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>{t}</button>)}
+        {TABS.map((tb) => <button key={tb} className={`tab ${tab === tb ? "on" : ""}`} onClick={() => setTab(tb)}>{tb === "All" ? strings(document.documentElement.lang || "en").allStatuses : statusLabel(tb)}</button>)}
       </div>
       {shown.map((c) => (
         <div className="card my-card" key={c.id}>
