@@ -28,7 +28,7 @@ function num(value, fallback, min, max) {
    no limit here is keyed on the connection alone. */
 function clientIp(req) { return req.ip || (req.socket && req.socket.remoteAddress) || 'unknown' }
 
-function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPassword }) {
+function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPassword, hashPassword }) {
   accounts.ensureIdentityColumns(db)
   db.exec(`CREATE TABLE IF NOT EXISTS email_otps(
     email TEXT PRIMARY KEY,
@@ -128,6 +128,18 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
        like unknown ones here, so this cannot be used to find staff accounts. */
     if (mode === 'signin' && !citizen) return res.status(404).json({ code: 'no_account', error: 'No account uses this email yet. Sign up to create one.' })
     if (mode === 'signup' && citizen) return res.status(409).json({ code: 'account_exists', error: 'This email already has an account. Sign in instead.' })
+    if (mode === 'signup') {
+      const password = typeof (req.body && req.body.password) === 'string' ? req.body.password : ''
+      if (password.length < 12 || password.length > 128) return res.status(400).json({ error: 'Choose a password of 12 to 128 characters.' })
+      const name = accounts.sanitizeName(req.body && req.body.name, 'Citizen')
+      try {
+        if (!existing) accounts.createCitizen(db, { email, name })
+        db.prepare('UPDATE users SET passhash=?, email_verified=0 WHERE email=?').run(hashPassword(password), email)
+      } catch (err) {
+        console.error(`sign-up account preparation failed: ${err.message}`)
+        return res.status(500).json({ error: 'The account could not be prepared. Please try again.' })
+      }
+    }
     try {
       if (!existing || existing.role === 'citizen') await sendCode(email)
     } catch (err) {
@@ -182,6 +194,7 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
     } else {
       db.prepare('UPDATE users SET email_verified=1 WHERE username=?').run(user.username)
     }
+    if (!user.email_verified) db.prepare('UPDATE users SET email_verified=1 WHERE username=?').run(user.username)
     res.json({ token: accounts.issueSession(db, hashToken, user.username), user: accounts.publicUser(user) })
   })
 
@@ -191,7 +204,12 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
      or an unknown username all get the same refusal. The citizen code path above refuses
      staff roles, so neither path can be used to cross over. */
   const STAFF_ROLES = ['official', 'supervisor', 'reviewer', 'intake']
-  const staffStarts = new Map() // per connection|username password attempts, like /api/login
+  const staffStarts = new Map() // per connection|identifier password attempts, like /api/login
+  // The staff form asks for the account email; the username still works for local operator use.
+  const staffIdentifier = body => typeof (body && (body.email || body.username)) === 'string' ? String(body.email || body.username).trim().toLowerCase() : ''
+  const staffLookup = identifier => identifier.includes('@')
+    ? db.prepare('SELECT * FROM users WHERE email=?').get(accounts.normalizeEmail(identifier) || '')
+    : db.prepare('SELECT * FROM users WHERE username=?').get(identifier)
   const maskEmail = email => {
     const [name, domain] = String(email).split('@')
     if (!domain) return 'your email address'
@@ -219,10 +237,10 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
 
   app.post('/api/auth/staff/start', async (req, res) => {
     if (!mailer.isEnabled()) return res.status(503).json({ error: 'Staff sign-in needs the email provider, which is not configured on this server' })
-    const username = typeof (req.body && req.body.username) === 'string' ? req.body.username.trim().toLowerCase() : ''
+    const username = staffIdentifier(req.body)
     const password = typeof (req.body && req.body.password) === 'string' ? req.body.password : ''
-    const invalid = () => res.status(401).json({ error: 'That username and password do not match a staff account.' })
-    if (!username || !password || username.length > 60 || password.length > 200) return invalid()
+    const invalid = () => res.status(401).json({ error: 'That email and password do not match a staff account.' })
+    if (!username || !password || username.length > 254 || password.length > 200) return invalid()
     const key = `${clientIp(req)}|${username}`
     const waitSec = tooMany(staffStarts, key, 15 * 60 * 1000, 8)
     if (waitSec) {
@@ -230,7 +248,7 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
       return res.status(429).json({ error: 'Too many staff sign-in attempts. Please wait and try again.', retryAfterSec: waitSec })
     }
     record(staffStarts, key, Date.now())
-    const user = db.prepare('SELECT * FROM users WHERE username=?').get(username)
+    const user = staffLookup(username)
     if (!user || !STAFF_ROLES.includes(user.role)) return invalid()
     if (!(await verifyPassword(password, user.passhash))) return invalid()
     const email = accounts.normalizeEmail(user.email)
@@ -252,11 +270,11 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
   })
 
   app.post('/api/auth/staff/verify', (req, res) => {
-    const username = typeof (req.body && req.body.username) === 'string' ? req.body.username.trim().toLowerCase() : ''
+    const username = staffIdentifier(req.body)
     const code = typeof (req.body && req.body.code) === 'string' ? req.body.code.trim() : ''
     const invalid = () => res.status(401).json({ error: 'That code is not valid. Start the staff sign-in again.' })
     if (!username || !/^\d{6}$/.test(code)) return invalid()
-    const user = db.prepare('SELECT * FROM users WHERE username=?').get(username)
+    const user = staffLookup(username)
     if (!user || !STAFF_ROLES.includes(user.role)) return invalid()
     const email = accounts.normalizeEmail(user.email)
     if (!email) return invalid()

@@ -442,3 +442,11 @@ fieldset { border:1px solid var(--line); border-radius:12px; padding:16px; min-w
 .access-divider::before,.access-divider::after{content:"";flex:1;height:1px;background:var(--border)}
 .access-switch{margin:2px 0 12px;font-size:13px;color:var(--muted)}
 .linklike{background:none;border:none;padding:0;min-height:0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline}
+
+.access-row{display:flex;gap:12px}
+.access-row>div{flex:1;min-width:0}
+.access-password{position:relative;display:flex;align-items:center}
+.access-password input{flex:1;padding-right:64px}
+.access-eye{position:absolute;right:6px;min-height:0;background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;padding:4px 6px}
+.access-terms{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.access-terms input{min-height:0;width:auto;margin-top:3px}

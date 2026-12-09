@@ -172,7 +172,7 @@ const signupAttempts = require('./signup.cjs').mount({ app, db, scryptAsync, has
    accounts; staff roles keep username + password (see server/accounts.cjs). */
 const mailer = require('./mailer.cjs')
 const accounts = require('./accounts.cjs')
-const otpAuth = require('./auth-otp.cjs').mount({ app, db, hashToken, mailer, verifyPassword: verifyPasswordAsync })
+const otpAuth = require('./auth-otp.cjs').mount({ app, db, hashToken, mailer, verifyPassword: verifyPasswordAsync , hashPassword })
 const googleAuth = require('./auth-google.cjs').mount({ app, db, hashToken })
 
 // Tells the frontend which sign-in methods this deployment can actually offer.

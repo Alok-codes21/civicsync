@@ -46,13 +46,13 @@ test('sign in with an unknown email is told there is no account, and nothing is 
 })
 
 test('sign up with an email that already has an account is refused, and that account is untouched', async () => {
-  const first = await req('/api/auth/email/otp/request', { email: 'neighbour@example.com', mode: 'signup', name: 'Neighbour' })
+  const first = await req('/api/auth/email/otp/request', { email: 'neighbour@example.com', mode: 'signup', name: 'Neighbour', password: 'a-long-test-password' })
   assert.equal(first.status, 202)
-  const created = await req('/api/auth/email/otp/verify', { email: 'neighbour@example.com', code: lastCode(), mode: 'signup', name: 'Neighbour' })
+  const created = await req('/api/auth/email/otp/verify', { email: 'neighbour@example.com', code: lastCode(), mode: 'signup', name: 'Neighbour', password: 'a-long-test-password' })
   assert.equal(created.status, 200)
   assert.equal(created.body.user.role, 'citizen')
   _otpAuth.emailSends.clear() // the resend window is not what this test is about
-  const again = await req('/api/auth/email/otp/request', { email: 'neighbour@example.com', mode: 'signup', name: 'Someone else' })
+  const again = await req('/api/auth/email/otp/request', { email: 'neighbour@example.com', mode: 'signup', name: 'Someone else', password: 'a-long-test-password' })
   assert.equal(again.status, 409)
   assert.equal(again.body.code, 'account_exists')
   assert.match(again.body.error, /Sign in/)
@@ -60,8 +60,8 @@ test('sign up with an email that already has an account is refused, and that acc
 })
 
 test('a code from the sign up tab signs the same citizen back in on the sign in tab', async () => {
-  await req('/api/auth/email/otp/request', { email: 'repeat@example.com', mode: 'signup', name: 'Repeat Visitor' })
-  const created = await req('/api/auth/email/otp/verify', { email: 'repeat@example.com', code: lastCode(), mode: 'signup', name: 'Repeat Visitor' })
+  await req('/api/auth/email/otp/request', { email: 'repeat@example.com', mode: 'signup', name: 'Repeat Visitor', password: 'a-long-test-password' })
+  const created = await req('/api/auth/email/otp/verify', { email: 'repeat@example.com', code: lastCode(), mode: 'signup', name: 'Repeat Visitor', password: 'a-long-test-password' })
   assert.equal(created.status, 200)
   outbox().length = 0
   _otpAuth.emailSends.clear()
@@ -83,4 +83,16 @@ test('sign in with a staff address answers like an unknown one, so staff cannot 
   assert.equal(r.status, 404)
   assert.equal(r.body.code, 'no_account')
   assert.equal(outbox().length, 0, 'no citizen code is ever sent to a staff address')
+})
+
+test('the password is stored and the account stays inactive until the emailed code is entered', async () => {
+  const created = await req('/api/auth/email/otp/request', { email: 'pending@example.com', mode: 'signup', name: 'Pending Person', password: 'a-long-test-password' })
+  assert.equal(created.status, 202)
+  const row = db.prepare('SELECT email_verified, passhash FROM users WHERE email=?').get('pending@example.com')
+  assert.ok(row, 'the account row exists so the password is kept with it')
+  assert.equal(row.email_verified, 0, 'not active until the code is verified')
+  assert.match(row.passhash, /^scrypt:/)
+  const done = await req('/api/auth/email/otp/verify', { email: 'pending@example.com', code: lastCode(), mode: 'signup' })
+  assert.equal(done.status, 200)
+  assert.equal(db.prepare('SELECT email_verified FROM users WHERE email=?').get('pending@example.com').email_verified, 1)
 })

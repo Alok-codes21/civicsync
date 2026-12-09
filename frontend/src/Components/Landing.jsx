@@ -3,105 +3,78 @@ import { api, googleStartUrl } from "../api";
 import { LuMapPin, LuTimer, LuShieldCheck, LuUser, LuBuilding2, LuGlobe, LuArrowRight, LuLogOut } from "react-icons/lu";
 import { Logo, ThemeBtn } from "./ui";
 
-function LandingAccess({ auth, onAuth, onSignOut, onSession, go, notice }) {
-
-  const [mode, setMode] = useState("signin");
+function LandingAccess({ auth, onSignOut, onSession, go, notice }) {
+  const [view, setView] = useState("signin");
   const [providers, setProviders] = useState(null);
-  const [otpStage, setOtpStage] = useState("none");
-  const [otpEmail, setOtpEmail] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [otpName, setOtpName] = useState("");
-  const [otpNotice, setOtpNotice] = useState("");
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [name, setName] = useState("");
-  const [email, setUsername] = useState("");
+  const [stage, setStage] = useState("form");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [code, setCode] = useState("");
+  const [noticeText, setNoticeText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [staffStage, setStaffStage] = useState("none");
-  const [staffCode, setStaffCode] = useState("");
-  const [staffNotice, setStaffNotice] = useState("");
   useEffect(() => { api("/auth/providers").then(setProviders).catch(() => setProviders(null)); }, []);
 
   const googleOn = !!(providers && providers.google && providers.google.enabled);
-  const otpOn = !!(providers && providers.emailOtp && providers.emailOtp.enabled);
-  const otpOpen = otpOn && (mode === "signup" || otpStage !== "none");
+  const address = email.trim();
+  const validEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address);
 
-  const switchMode = (next) => {
-    setMode(next); setError(""); setOtpStage(next === "signup" ? "email" : "none"); setOtpCode(""); setOtpNotice("");
-    setStaffStage("none"); setStaffCode(""); setStaffNotice("");
+  const goTo = (next) => {
+    setView(next); setStage("form"); setCode(""); setNoticeText(""); setError("");
+    if (next === "signup") setPassword("");
   };
-  const closeOtp = () => {
-    setOtpStage("none"); setOtpCode(""); setOtpNotice(""); setError("");
+  const fail = (e) => {
+    const reason = e && e.data && e.data.code;
+    if (reason === "no_account") setError("No account uses this email yet. Use Create an account.");
+    else if (reason === "account_exists") setError("This email already has an account. Sign in instead.");
+    else setError(e.message);
   };
-  const requestCode = async () => {
-    const address = otpEmail.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) {
-      setError("Enter the email address to send the code to.");
-      return;
-    }
-    if (mode === "signup" && otpName.trim().length < 2) {
-      setError("Enter your name to create a profile.");
-      return;
-    }
-    setError(""); setOtpBusy(true);
-    try {
-      const body = { email: address, mode };
-      if (mode === "signup") body.name = otpName.trim();
-      const d = await api("/auth/email/otp/request", { method: "POST", body });
-      setOtpStage("code");
-      setOtpNotice(`Code sent to ${address}. It expires in ${Math.max(1, Math.round((d.expiresInSec || 600) / 60))} minutes.`);
-    } catch (e) {
-      const code = e && e.data && e.data.code;
-      if (code === "no_account") setError("No account uses this email yet. Switch to Sign up to create one.");
-      else if (code === "account_exists") setError("This email already has an account. Switch to Sign in.");
-      else setError(e.message);
-    } finally { setOtpBusy(false); }
+  const sendCode = async (body) => {
+    const sent = await api("/auth/email/otp/request", { method: "POST", body });
+    setStage("code"); setCode("");
+    setNoticeText(`Code sent to ${address}. It expires in ${Math.max(1, Math.round((sent.expiresInSec || 600) / 60))} minutes.`);
   };
-  const verifyCode = async () => {
-    setError(""); setOtpBusy(true);
-    try {
-      const body = { email: otpEmail.trim(), code: otpCode, mode };
-      if (mode === "signup" && otpName.trim()) body.name = otpName.trim();
-      const d = await api("/auth/email/otp/verify", { method: "POST", body });
-      onSession(d);
-    } catch (e) { setError(e.message); } finally { setOtpBusy(false); }
-  };
-  const submit = async (event) => {
+
+  const submitSignup = async (event) => {
     event.preventDefault();
-    if (mode === "signup" && name.trim().length < 2) {
-      setError("Enter your name to create a profile.");
-      return;
-    }
-    if (mode === "signup" && !/^[a-z0-9_-]{3,60}$/i.test(email.trim())) {
-      setError("Use 3-60 letters, numbers, underscores or hyphens for your username, not an email address.");
-      return;
-    }
-    setError("");
-    if (password.length < (mode === "signup" ? 12 : 1) || password.length > 128) {
-      setError("Signup password must be 12-128 characters.");
-      return;
-    }
-    setBusy(true);
+    if (first.trim().length < 1) return setError("Enter your first name.");
+    if (!validEmail) return setError("Enter the email address to send the code to.");
+    if (password.length < 12 || password.length > 128) return setError("Choose a password of 12 to 128 characters.");
+    if (!terms) return setError("Accept the terms to create an account.");
+    setError(""); setBusy(true);
+    try { await sendCode({ email: address, mode: "signup", name: `${first.trim()} ${last.trim()}`.trim(), password }); }
+    catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const submitSignin = async (event) => {
+    event.preventDefault();
+    if (!validEmail) return setError("Enter the email address on your account.");
+    setError(""); setBusy(true);
+    try { await sendCode({ email: address, mode: "signin" }); }
+    catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const submitStaff = async (event) => {
+    event.preventDefault();
+    if (!validEmail || !password) return setError("Enter your staff email and password.");
+    setError(""); setBusy(true);
     try {
-      if (staffStage === "code") {
-        // Second factor: the code we just emailed to the staff account's own address.
-        const session = await api("/auth/staff/verify", { method: "POST", body: { username: email.trim(), code: staffCode } });
-        await onSession(session);
-        return;
-      }
-      await onAuth({ signup: mode === "signup", name: name.trim(), username: email.trim(), password });
-    } catch (err) {
-      if (err && err.data && err.data.staffCodeRequired) {
-        try {
-          const sent = await api("/auth/staff/start", { method: "POST", body: { username: email.trim(), password } });
-          setStaffStage("code");
-          setStaffCode("");
-          setStaffNotice(`Staff account: code sent to ${sent.email}. It expires in ${Math.max(1, Math.round((sent.expiresInSec || 600) / 60))} minutes.`);
-          setError("");
-        } catch (sendErr) { setError(sendErr.message); }
-      } else setError(err.message);
-    } finally { setBusy(false); }
+      const sent = await api("/auth/staff/start", { method: "POST", body: { email: address, password } });
+      setStage("code"); setCode("");
+      setNoticeText(`Staff account: code sent to ${sent.email}. It expires in ${Math.max(1, Math.round((sent.expiresInSec || 600) / 60))} minutes.`);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  const submitCode = async (event) => {
+    event.preventDefault();
+    setError(""); setBusy(true);
+    try {
+      const body = view === "staff" ? { email: address, code } : { email: address, code, mode: view };
+      if (view === "signup") body.name = `${first.trim()} ${last.trim()}`.trim();
+      const session = await api(view === "staff" ? "/auth/staff/verify" : "/auth/email/otp/verify", { method: "POST", body });
+      await onSession(session);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
   if (auth) {
@@ -120,112 +93,126 @@ function LandingAccess({ auth, onAuth, onSignOut, onSession, go, notice }) {
     );
   }
 
-  const providerRow = googleOn && (
-    <div className="access-providers">
-      <button type="button" className="btn provider" onClick={() => { window.location.href = googleStartUrl(window.location.href.split("#")[0]); }}>
-        <LuGlobe /> Google
-      </button>
-    </div>
+  const providersRow = googleOn && (
+    <>
+      <div className="access-providers">
+        <button type="button" className="btn provider" onClick={() => { window.location.href = googleStartUrl(window.location.href.split("#")[0]); }}>
+          <LuGlobe /> Continue with Google
+        </button>
+      </div>
+      <div className="access-divider"><span>Or</span></div>
+    </>
   );
-  const divider = <div className="access-divider"><span>Or</span></div>;
 
-  if (mode === "signup") {
+  const codeForm = (
+    <form className="access-form" onSubmit={submitCode}>
+      <p className="muted">Enter the 6-digit code we sent to <b>{address}</b>.</p>
+      <label htmlFor="access-code">Verification code</label>
+      <input id="access-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+        onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
+      {noticeText && <small>{noticeText}</small>}
+      {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
+      <button disabled={busy || code.length !== 6} className="btn primary access-submit" type="submit">
+        {busy ? "Checking code..." : view === "signup" ? "Verify and create account" : view === "staff" ? "Verify and sign in" : "Sign in"} <LuArrowRight />
+      </button>
+      <button type="button" className="access-signout" onClick={() => { setStage("form"); setError(""); setNoticeText(""); }}>
+        {view === "staff" ? "Start again" : "Use a different email"}
+      </button>
+    </form>
+  );
+
+  if (view === "signup") {
     return (
       <aside className="landing-access">
         <span className="access-kicker"><LuShieldCheck /> CivicSync access</span>
-        {providerRow}
-        {divider}
-        <h2>Sign up with email</h2>
-        <p className="access-switch">Already have an account? <button type="button" className="linklike" onClick={() => switchMode("signin")}>Sign in</button></p>
-        <div className="access-form">
-          {otpStage === "code" ? (
-            <>
-              <p className="muted">We sent a 6-digit code to <b>{otpEmail.trim()}</b>. Enter it to create your account.</p>
-              <label htmlFor="access-otp-code">6-digit code</label>
-              <input id="access-otp-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otpCode} onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
-              <button type="button" disabled={otpBusy || otpCode.length !== 6} className="btn primary access-submit" onClick={verifyCode}>
-                {otpBusy ? "Checking code..." : "Create my account"}
+        {providersRow}
+        <h2>Create your account</h2>
+        {stage === "code" ? codeForm : (
+          <form className="access-form" onSubmit={submitSignup}>
+            <div className="access-row">
+              <div>
+                <label htmlFor="access-first">First name</label>
+                <input id="access-first" autoComplete="given-name" value={first} onChange={(event) => setFirst(event.target.value)} placeholder="First name" />
+              </div>
+              <div>
+                <label htmlFor="access-last">Last name</label>
+                <input id="access-last" autoComplete="family-name" value={last} onChange={(event) => setLast(event.target.value)} placeholder="Last name" />
+              </div>
+            </div>
+            <label htmlFor="access-email">Email</label>
+            <input id="access-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+            <label htmlFor="access-password">Password</label>
+            <div className="access-password">
+              <input id="access-password" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={128} value={password}
+                onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" />
+              <button type="button" className="access-eye" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((v) => !v)}>
+                {showPassword ? "Hide" : "Show"}
               </button>
-              <button type="button" disabled={otpBusy} className="access-signout" onClick={requestCode}>Send a new code</button>
-            </>
-          ) : (
-            <>
-              <label htmlFor="access-otp-name">Name</label>
-              <input id="access-otp-name" autoComplete="name" value={otpName} onChange={(event) => setOtpName(event.target.value)} placeholder="Your name" />
-              <label htmlFor="access-otp-email">Email</label>
-              <input id="access-otp-email" type="email" autoComplete="email" value={otpEmail} onChange={(event) => setOtpEmail(event.target.value)} placeholder="you@example.com" />
-              <button type="button" disabled={otpBusy} className="btn primary access-submit" onClick={requestCode}>
-                {otpBusy ? "Sending code..." : "Continue"}
-              </button>
-            </>
-          )}
-          {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
-          <small>We email a 6-digit code and create the account when you enter it. No password to remember.</small>
-        </div>
-        <small className="access-disclaimer">Only citizens create accounts here; staff accounts are made by an administrator.</small>
+            </div>
+            <label className="access-terms">
+              <input type="checkbox" checked={terms} onChange={(event) => setTerms(event.target.checked)} />
+              <span>I agree to the terms of use and to CivicSync processing this report.</span>
+            </label>
+            {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
+            <button disabled={busy} className="btn primary access-submit" type="submit">
+              {busy ? "Sending code..." : "Create account"} <LuArrowRight />
+            </button>
+            <small>We email a 6-digit code and activate the account once you enter it.</small>
+          </form>
+        )}
+        <p className="access-switch">Already have an account? <button type="button" className="linklike" onClick={() => goTo("signin")}>Sign in</button></p>
+        <p className="access-switch"><button type="button" className="linklike" onClick={() => goTo("staff")}>Staff sign-in</button></p>
       </aside>
     );
   }
 
-  const emailCodeStage = otpOn && otpStage !== "none";
+  if (view === "staff") {
+    return (
+      <aside className="landing-access">
+        <span className="access-kicker"><LuShieldCheck /> Staff access</span>
+        <h2>Staff sign-in</h2>
+        {stage === "code" ? codeForm : (
+          <form className="access-form" onSubmit={submitStaff}>
+            <p className="muted">Staff accounts sign in with the account email, the password an administrator set, and a code emailed to that address.</p>
+            <label htmlFor="access-email">Staff email</label>
+            <input id="access-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+            <label htmlFor="access-password">Password</label>
+            <div className="access-password">
+              <input id="access-password" type={showPassword ? "text" : "password"} autoComplete="current-password" maxLength={200} value={password}
+                onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
+              <button type="button" className="access-eye" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((v) => !v)}>
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
+            {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
+            <button disabled={busy} className="btn primary access-submit" type="submit">
+              {busy ? "Checking..." : "Continue"} <LuArrowRight />
+            </button>
+          </form>
+        )}
+        <p className="access-switch">Not staff? <button type="button" className="linklike" onClick={() => goTo("signin")}>Citizen sign-in</button></p>
+      </aside>
+    );
+  }
+
   return (
     <aside className="landing-access">
       <span className="access-kicker"><LuShieldCheck /> CivicSync access</span>
-      {providerRow}
-      {divider}
-      <h2>{emailCodeStage ? "Sign in with email" : "Sign in"}</h2>
-      <p className="access-switch">New to CivicSync? <button type="button" className="linklike" onClick={() => switchMode("signup")}>Sign up</button></p>
-      {emailCodeStage ? (
-        <div className="access-form">
-          {otpStage === "code" ? (
-            <>
-              <p className="muted">We sent a 6-digit code to <b>{otpEmail.trim()}</b>.</p>
-              <label htmlFor="access-otp-code">6-digit code</label>
-              <input id="access-otp-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otpCode} onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
-              <button type="button" disabled={otpBusy || otpCode.length !== 6} className="btn primary access-submit" onClick={verifyCode}>
-                {otpBusy ? "Checking code..." : "Sign in"}
-              </button>
-              <button type="button" disabled={otpBusy} className="access-signout" onClick={requestCode}>Send a new code</button>
-            </>
-          ) : (
-            <>
-              <label htmlFor="access-otp-email">Email</label>
-              <input id="access-otp-email" type="email" autoComplete="email" value={otpEmail} onChange={(event) => setOtpEmail(event.target.value)} placeholder="you@example.com" />
-              <button type="button" disabled={otpBusy} className="btn primary access-submit" onClick={requestCode}>
-                {otpBusy ? "Sending code..." : "Continue"}
-              </button>
-            </>
-          )}
+      {providersRow}
+      <h2>Sign in</h2>
+      {stage === "code" ? codeForm : (
+        <form className="access-form" onSubmit={submitSignin}>
+          <p className="muted">Enter the email on your account and we send a 6-digit code.</p>
+          <label htmlFor="access-email">Email</label>
+          <input id="access-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
           {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
-          <button type="button" className="access-signout" onClick={closeOtp}>Use a password instead</button>
-        </div>
-      ) : (
-        <form className="access-form" onSubmit={submit}>
-          <label htmlFor="access-email">Username</label>
-          <input id="access-email" type="text" required autoComplete="username" value={email} onChange={(event) => setUsername(event.target.value)} placeholder="your_username" />
-          <label htmlFor="access-password">Password</label>
-          <input id="access-password" type="password" required maxLength={128} minLength={1} autoComplete="current-password" value={password}
-            onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
-          {staffStage === "code" && (
-            <>
-              <label htmlFor="access-staff-code">6-digit code</label>
-              <input id="access-staff-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={staffCode}
-                onChange={(event) => setStaffCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
-              <small>{staffNotice}</small>
-            </>
-          )}
-          {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
-          <button disabled={busy || (staffStage === "code" && staffCode.length !== 6)} className="btn primary access-submit" type="submit">
-            {staffStage === "code" ? "Verify code and sign in" : "Continue"} <LuArrowRight />
+          <button disabled={busy} className="btn primary access-submit" type="submit">
+            {busy ? "Sending code..." : "Continue with email"} <LuArrowRight />
           </button>
-          {otpOn && (
-            <button type="button" className="access-signout" onClick={() => { setError(""); setOtpNotice(""); setOtpCode(""); setOtpStage("email"); }}>
-              Sign in with an email code instead
-            </button>
-          )}
         </form>
       )}
-      <small className="access-disclaimer">Staff accounts must already exist; they sign in with a password and a code emailed to the account address.</small>
+      <p className="access-switch">New to CivicSync? <button type="button" className="linklike" onClick={() => goTo("signup")}>Create an account</button></p>
+      <p className="access-switch"><button type="button" className="linklike" onClick={() => goTo("staff")}>Staff sign-in</button></p>
     </aside>
   );
 }
