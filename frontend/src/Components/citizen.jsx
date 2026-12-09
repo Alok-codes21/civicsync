@@ -569,7 +569,7 @@ export function GrievanceDialog({ complaint, onClose }) {
   return <div className="dialog-backdrop"><section className="card grievance-dialog" role="dialog" aria-modal="true" aria-labelledby="grievance-title"><h2 id="grievance-title">Grievance submission unavailable</h2><p>No grievance service is connected. Nothing has been sent and no official has been notified.</p><p>Open complaint {complaint.id} to see its progress timeline. Repair disputes and reopen actions, when allowed, are available there.</p><button className="btn" onClick={onClose}>Close</button></section></div>;
 }
 
-export function PublicDashboard({ complaints: complaintList, go, role }) {
+export function PublicDashboard({ complaints: complaintList, go, role, t }) {
   const total = complaintList.length;
   const open = complaintList.filter((complaint) => complaint.status !== "Resolved").length;
   const resolved = complaintList.filter((complaint) => complaint.status === "Resolved").length;
@@ -582,16 +582,16 @@ export function PublicDashboard({ complaints: complaintList, go, role }) {
 
   return (
     <div className="public-dashboard">
-      <h1 className="page-title">Public Dashboard</h1>
-      <p className="page-sub">Public tracking omits private report details. Showing the latest loaded page, not all-time totals.</p>
-      {role === "public" && <button className="btn primary" style={{ marginTop: 18 }} onClick={() => go("report")}>Report an Issue</button>}
+      <h1 className="page-title">{t.publicDashboardTitle}</h1>
+      <p className="page-sub">{t.publicDashboardLead}</p>
+      {role === "public" && <button className="btn primary" style={{ marginTop: 18 }} onClick={() => go("report")}>{t.reportAnIssue}</button>}
       <div className="public-stats">
-        {[["Total reports", total], ["Open", open], ["Resolved", resolved], ["Escalated", escalated]].map(([label, value]) => (
+        {[[t.totalReports, total], [t.openStat, open], [t.resolvedStat, resolved], [t.escalatedStat, escalated]].map(([label, value]) => (
           <div className="card public-stat" key={label}><span>{label}</span><b>{value}</b></div>
         ))}
       </div>
       <section className="card public-section">
-        <h2>Reports by issue category</h2>
+        <h2>{t.reportsByCategory}</h2>
         <div className="category-bars">
           {categoriesByCount.map(([category, count]) => (
             <div className="category-row" key={category}>
@@ -603,8 +603,8 @@ export function PublicDashboard({ complaints: complaintList, go, role }) {
         </div>
       </section>
       <section className="public-section">
-        <h2>Recent complaints</h2>
-        {latest.length === 0 && <div className="card notfound">No complaints have been reported yet.</div>}
+        <h2>{t.recentComplaints}</h2>
+        {latest.length === 0 && <div className="card notfound">{t.noComplaintsYet}</div>}
         {latest.map((complaint) => (
           <article className="card public-complaint" key={complaint.id}>
             <div className="public-complaint-heading">
@@ -613,8 +613,8 @@ export function PublicDashboard({ complaints: complaintList, go, role }) {
             </div>
             <p>{complaint.desc || complaint.category}</p>
             <div className="public-complaint-footer">
-              <span>Private location hidden · {complaint.category}</span>
-              <button className="btn sm" onClick={() => go("detail", complaint.id)}>View report</button>
+              <span>{t.privateLocationHidden} · {complaint.category}</span>
+              <button className="btn sm" onClick={() => go("detail", complaint.id)}>{t.viewReport}</button>
             </div>
           </article>
         ))}

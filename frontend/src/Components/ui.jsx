@@ -2,8 +2,7 @@ import {Link} from 'react-router-dom';
 import { useState } from "react";
 import {
   LuShieldCheck, LuMoon, LuSun, LuBell, LuLogOut, LuLayoutDashboard, LuListChecks,
-  LuTriangleAlert, LuGlobe,
-} from "react-icons/lu";
+  LuTriangleAlert, LuGlobe, LuEllipsis} from "react-icons/lu";
 
 export const Logo = ({ sub, onClick }) => (
   <button className="logo logo-button" onClick={onClick} aria-label="CivicSync home">
@@ -46,6 +45,7 @@ export function LangBtn({ lang, toggle }) {
 export function CitizenShell({ page, go, theme, toggle, toggleLang, children, complaints = [], drafts = [], auth, onSignOut, lang = "en" }) {
   const s = strings(lang);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [grievanceNotifications, setGrievanceNotifications] = useState([]);
   const links = [["landing", s.home], ["report", s.report], ["mine", s.myComplaints], ["drafts", s.drafts], ["public", s.public]];
@@ -94,10 +94,23 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
           <Logo sub="Citizen Portal" onClick={() => go("landing")} />
           <div className="c-links">
             {links.map(([k, l]) => (
-              <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={page === k || (k === "mine" && page === "detail") ? "active" : ""}>{l}</Link>
+              <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={(page === k || (k === "mine" && page === "detail") ? "active" : "") + (k === "public" ? " desk-only" : "")}>{l}</Link>
             ))}
             <span className="sp" />
-            <Link to="/operations" className="btn sm">{s.metrics}</Link><Link to="/service" className="btn sm">{s.serviceInfo}</Link><LangBtn lang={lang} toggle={toggleLang} /><ThemeBtn theme={theme} toggle={toggle} />
+            <Link to="/operations" className="btn sm desk-only">{s.metrics}</Link><Link to="/service" className="btn sm desk-only">{s.serviceInfo}</Link>
+            <div className="more-wrap mob-only">
+              <button className="icon-btn" aria-label={s.more} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><LuEllipsis /></button>
+              {menuOpen && (
+                <div className="more-panel">
+                  <Link to="/public" onClick={() => setMenuOpen(false)}>{s.public}</Link>
+                  <Link to="/operations" onClick={() => setMenuOpen(false)}>{s.metrics}</Link>
+                  <Link to="/service" onClick={() => setMenuOpen(false)}>{s.serviceInfo}</Link>
+                  {auth ? <button onClick={() => { setMenuOpen(false); onSignOut(); }}>{s.signOut}</button>
+                        : <button onClick={() => { setMenuOpen(false); go("landing"); }}>{s.signIn}</button>}
+                </div>
+              )}
+            </div>
+            <LangBtn lang={lang} toggle={toggleLang} /><ThemeBtn theme={theme} toggle={toggle} />
             <div className="notification-wrap">
               <button className="icon-btn" aria-label={s.notifications} aria-expanded={notificationsOpen}
                 aria-controls="notification-panel" onClick={toggleNotifications}>
@@ -131,7 +144,7 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
             </div>
             {auth
               ? <button className="icon-btn plain" aria-label="Sign out" title="Sign out" onClick={onSignOut}><LuLogOut /></button>
-              : <button className="btn sm" onClick={() => go("landing")}>Sign in</button>}
+              : <button className="btn sm" onClick={() => go("landing")}>{s.signIn}</button>}
           </div>
         </div>
       </header>
