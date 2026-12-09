@@ -8,14 +8,14 @@ import Landing from './Components/Landing.jsx';
 import {Report,Success,MyComplaints,PublicDashboard} from './Components/citizen.jsx';
 import {CitizenShell,OfficialShell} from './Components/ui.jsx';
 import {Overview} from './Components/official.jsx';
-import {useTheme} from './Components/theme.js';
+import {useTheme, useLanguage} from './Components/theme.js';
 import {api,adapt,setToken,uploadEvidence,storageUnavailable} from './api.js';
 import {CaseDetail,StaffQueue,Escalations} from './Components/workflows.jsx';
 import {readLocal,writeLocal,prepareIntake,saveTextDraft} from './intake.js';
 function decodeCaseId(value){try{return decodeURIComponent(value);}catch{return value;}}
 const staff=['official','supervisor','reviewer','intake'];
 function Workspace(){
- const [theme,toggle]=useTheme(), navigate=useNavigate(),location=useLocation();
+ const [theme,toggle]=useTheme(),[lang,toggleLang]=useLanguage(), navigate=useNavigate(),location=useLocation();
  const parts=location.pathname.split('/').filter(Boolean),page=parts[0]||'landing',id=parts[1]?decodeCaseId(parts[1]):undefined;
  const identity=useRef(0),refreshGeneration=useRef(0),intakePhotos=useRef([]);
  const [user,setUser]=useState(null),[ready,setReady]=useState(false),[list,setList]=useState([]),[publicList,setPublicList]=useState([]),[mineTotal,setMineTotal]=useState(0),[publicTotal,setPublicTotal]=useState(0),[privateLoaded,setPrivateLoaded]=useState(false),[publicLoaded,setPublicLoaded]=useState(false),[queue,setQueue]=useState({transfers:[],extensions:[]}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[lastUpdated,setLastUpdated]=useState(null),[refreshFailed,setRefreshFailed]=useState(false),[created,setCreated]=useState(null),[pendingPhotos,setPendingPhotos]=useState([]),[retryingPhotos,setRetryingPhotos]=useState(false);
@@ -43,9 +43,9 @@ function Workspace(){
  const signOut=async()=>{identity.current++;intakePhotos.current=[];setCreated(null);setPendingPhotos([]);setPrivateLoaded(false);setPublicLoaded(false);setRetryingPhotos(false);setLastUpdated(null);setList([]);setQueue({transfers:[],extensions:[]});try{await api('/logout',{method:'POST'});}catch(e){setError('Server sign-out could not be confirmed: '+e.message);}finally{setToken('');setUser(null);setList([]);navigate('/');}};
  const submit=async(f)=>{const epoch=identity.current;try{setError('');if(f.photos?.length)intakePhotos.current=f.photos;const pending=prepareIntake(user.username,f);const d=await api('/complaints',{method:'POST',headers:{'Idempotency-Key':pending.key},body:pending.payload});if(epoch!==identity.current)return false;let cleanupWarning='';try{writeLocal(user.username,'pending',null);writeLocal(user.username,'draft',null);}catch{cleanupWarning='Complaint confirmed, but local recovery cleanup failed. Keep acknowledgement '+d.complaint.id+' and avoid a new submission.';}setCreated({...adapt(d.complaint),intakeReceipt:{acknowledgementNumber:d.acknowledgementNumber,replayed:d.replayed||false,jurisdiction:d.jurisdiction,duplicateCandidates:d.duplicateCandidates||[],requiresHumanReview:d.requiresHumanReview??true}});setList(old=>[adapt(d.complaint),...old.filter(c=>c.id!==d.complaint.id)]);let photoError='';const failed=[];for(const photo of intakePhotos.current){if(epoch!==identity.current)return false;try{await uploadEvidence(d.complaint.id,photo.file);}catch(e){photoError=e.message;failed.push({...photo,error:e.message});}}if(epoch!==identity.current)return false;intakePhotos.current=[];setPendingPhotos(failed);await refresh();if(epoch!==identity.current)return false;go('success');if(cleanupWarning)setError(cleanupWarning);if(photoError)setError('Complaint saved as '+d.complaint.id+', but photo upload failed: '+photoError+'. Open the case to retry evidence only.');return true;}catch(e){if(epoch!==identity.current)return false;if([400,403,413,422].includes(e.status))writeLocal(user.username,'pending',null);setError(e.message);return false;}};
  if(!ready)return <div className="card form-card" role="status">Checking your session...</div>;
- if(page==='landing')return <Landing go={go} theme={theme} toggle={toggle} auth={user?{...user,role:user.role==='citizen'?'public':user.role}:null} onAuth={signIn} onSignOut={signOut} onSession={adoptSession} notice={error}/>;
+ if(page==='landing')return <Landing go={go} theme={theme} toggle={toggle} lang={lang} toggleLang={toggleLang} auth={user?{...user,role:user.role==='citizen'?'public':user.role}:null} onAuth={signIn} onSignOut={signOut} onSession={adoptSession} notice={error}/>;
  const protectedPages=['report','mine','overview','assigned','escalation','drafts'];
- if(protectedPages.includes(page)&&!user)return <Landing go={go} theme={theme} toggle={toggle} onAuth={signIn} onSession={adoptSession} notice="Sign in to use this workspace."/>;
+ if(protectedPages.includes(page)&&!user)return <Landing go={go} theme={theme} toggle={toggle} lang={lang} toggleLang={toggleLang} onAuth={signIn} onSession={adoptSession} notice="Sign in to use this workspace."/>;
  const isStaff=staff.includes(user?.role);
  if((['overview','assigned','escalation'].includes(page)&&!isStaff)||(page==='report'&&!['citizen','intake'].includes(user?.role)))return <div className="card form-card"><h1>Access restricted</h1><p>Your account does not have this role.</p><button className="btn" onClick={()=>go('landing')}>Home</button></div>;
  const shell={page,go,theme,toggle,onSignOut:signOut,auth:user?{...user,role:user.role==='citizen'?'public':user.role}:null,complaints:list,drafts:[]};const Shell=isStaff?OfficialShell:CitizenShell;

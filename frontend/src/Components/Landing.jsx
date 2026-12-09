@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, googleStartUrl } from "../api";
-import { LuMapPin, LuTimer, LuShieldCheck, LuUser, LuBuilding2, LuGlobe, LuArrowRight, LuLogOut } from "react-icons/lu";
+import { LuMapPin, LuTimer, LuShieldCheck, LuGlobe, LuArrowRight, LuLogOut } from "react-icons/lu";
 import { Logo, ThemeBtn } from "./ui";
+import { strings } from "../strings";
 
-function LandingAccess({ auth, onSignOut, onSession, go, notice }) {
+function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
   const [view, setView] = useState("signin");
   const [providers, setProviders] = useState(null);
   const [stage, setStage] = useState("form");
@@ -29,41 +30,41 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice }) {
   };
   const fail = (e) => {
     const reason = e && e.data && e.data.code;
-    if (reason === "no_account") setError("No account uses this email yet. Use Create an account.");
-    else if (reason === "account_exists") setError("This email already has an account. Sign in instead.");
+    if (reason === "no_account") setError(s.noAccount);
+    else if (reason === "account_exists") setError(s.accountExists);
     else setError(e.message);
   };
   const sendCode = async (body) => {
     const sent = await api("/auth/email/otp/request", { method: "POST", body });
     setStage("code"); setCode("");
-    setNoticeText(`Code sent to ${address}. It expires in ${Math.max(1, Math.round((sent.expiresInSec || 600) / 60))} minutes.`);
+    setNoticeText(`${address} · ${Math.max(1, Math.round((sent.expiresInSec || 600) / 60))} min`);
   };
 
   const submitSignup = async (event) => {
     event.preventDefault();
-    if (first.trim().length < 1) return setError("Enter your first name.");
-    if (!validEmail) return setError("Enter the email address to send the code to.");
-    if (password.length < 12 || password.length > 128) return setError("Choose a password of 12 to 128 characters.");
-    if (!terms) return setError("Accept the terms to create an account.");
+    if (first.trim().length < 1) return setError(s.enterFirstName);
+    if (!validEmail) return setError(s.enterEmailCode);
+    if (password.length < 12 || password.length > 128) return setError(s.choosePassword);
+    if (!terms) return setError(s.acceptTerms);
     setError(""); setBusy(true);
     try { await sendCode({ email: address, mode: "signup", name: `${first.trim()} ${last.trim()}`.trim(), password }); }
     catch (e) { fail(e); } finally { setBusy(false); }
   };
   const submitSignin = async (event) => {
     event.preventDefault();
-    if (!validEmail) return setError("Enter the email address on your account.");
+    if (!validEmail) return setError(s.enterEmail);
     setError(""); setBusy(true);
     try { await sendCode({ email: address, mode: "signin" }); }
     catch (e) { fail(e); } finally { setBusy(false); }
   };
   const submitStaff = async (event) => {
     event.preventDefault();
-    if (!validEmail || !password) return setError("Enter your staff email and password.");
+    if (!validEmail || !password) return setError(s.enterStaff);
     setError(""); setBusy(true);
     try {
       const sent = await api("/auth/staff/start", { method: "POST", body: { email: address, password } });
       setStage("code"); setCode("");
-      setNoticeText(`Staff account: code sent to ${sent.email}. It expires in ${Math.max(1, Math.round((sent.expiresInSec || 600) / 60))} minutes.`);
+      setNoticeText(`${sent.email} · ${Math.max(1, Math.round((sent.expiresInSec || 600) / 60))} min`);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   const submitCode = async (event) => {
@@ -81,14 +82,14 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice }) {
     const official = auth.role !== "public";
     return (
       <aside className="landing-access signed-in-card">
-        <span className="access-kicker"><LuShieldCheck /> Session active</span>
-        <h2>{official ? "Official dashboard" : "Welcome to CivicSync"}</h2>
-        <p>Signed in as <b>{auth.name || auth.email}</b></p>
+        <span className="access-kicker"><LuShieldCheck /> {s.sessionActive}</span>
+        <h2>{official ? s.officialDashboard : s.welcome}</h2>
+        <p>{s.signedInAs} <b>{auth.name || auth.email}</b></p>
         <button className="btn primary access-submit" onClick={() => go(official ? "overview" : "mine")}>
-          {official ? "Open official dashboard" : "Open my complaints"} <LuArrowRight />
+          {official ? s.openDashboard : s.openComplaints} <LuArrowRight />
         </button>
-        {!official && <button className="btn access-submit" onClick={() => go("report")}>Report an issue</button>}
-        <button className="access-signout" onClick={onSignOut}><LuLogOut /> Sign out</button>
+        {!official && <button className="btn access-submit" onClick={() => go("report")}>{s.reportAnIssue}</button>}
+        <button className="access-signout" onClick={onSignOut}><LuLogOut /> {s.signOut}</button>
       </aside>
     );
   }
@@ -97,26 +98,26 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice }) {
     <>
       <div className="access-providers">
         <button type="button" className="btn provider" onClick={() => { window.location.href = googleStartUrl(window.location.href.split("#")[0]); }}>
-          <LuGlobe /> Continue with Google
+          <LuGlobe /> {s.continueGoogle}
         </button>
       </div>
-      <div className="access-divider"><span>Or</span></div>
+      <div className="access-divider"><span>{s.or}</span></div>
     </>
   );
 
   const codeForm = (
     <form className="access-form" onSubmit={submitCode}>
-      <p className="muted">Enter the 6-digit code we sent to <b>{address}</b>.</p>
-      <label htmlFor="access-code">Verification code</label>
+      <p className="muted">{s.codeSentTo} <b>{address}</b></p>
+      <label htmlFor="access-code">{s.verificationCode}</label>
       <input id="access-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
         onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
       {noticeText && <small>{noticeText}</small>}
       {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
       <button disabled={busy || code.length !== 6} className="btn primary access-submit" type="submit">
-        {busy ? "Checking code..." : view === "signup" ? "Verify and create account" : view === "staff" ? "Verify and sign in" : "Sign in"} <LuArrowRight />
+        {busy ? s.checkingCode : view === "signup" ? s.verifyCreate : view === "staff" ? s.verifySignIn : s.signIn} <LuArrowRight />
       </button>
       <button type="button" className="access-signout" onClick={() => { setStage("form"); setError(""); setNoticeText(""); }}>
-        {view === "staff" ? "Start again" : "Use a different email"}
+        {view === "staff" ? s.startAgain : s.useOtherEmail}
       </button>
     </form>
   );
@@ -124,44 +125,44 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice }) {
   if (view === "signup") {
     return (
       <aside className="landing-access">
-        <span className="access-kicker"><LuShieldCheck /> CivicSync access</span>
+        <span className="access-kicker"><LuShieldCheck /> {s.accessKicker}</span>
         {providersRow}
-        <h2>Create your account</h2>
+        <h2>{s.createTitle}</h2>
         {stage === "code" ? codeForm : (
           <form className="access-form" onSubmit={submitSignup}>
             <div className="access-row">
               <div>
-                <label htmlFor="access-first">First name</label>
-                <input id="access-first" autoComplete="given-name" value={first} onChange={(event) => setFirst(event.target.value)} placeholder="First name" />
+                <label htmlFor="access-first">{s.firstName}</label>
+                <input id="access-first" autoComplete="given-name" value={first} onChange={(event) => setFirst(event.target.value)} placeholder={s.firstName} />
               </div>
               <div>
-                <label htmlFor="access-last">Last name</label>
-                <input id="access-last" autoComplete="family-name" value={last} onChange={(event) => setLast(event.target.value)} placeholder="Last name" />
+                <label htmlFor="access-last">{s.lastName}</label>
+                <input id="access-last" autoComplete="family-name" value={last} onChange={(event) => setLast(event.target.value)} placeholder={s.lastName} />
               </div>
             </div>
-            <label htmlFor="access-email">Email</label>
+            <label htmlFor="access-email">{s.email}</label>
             <input id="access-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
-            <label htmlFor="access-password">Password</label>
+            <label htmlFor="access-password">{s.password}</label>
             <div className="access-password">
               <input id="access-password" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={128} value={password}
-                onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" />
-              <button type="button" className="access-eye" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((v) => !v)}>
-                {showPassword ? "Hide" : "Show"}
+                onChange={(event) => setPassword(event.target.value)} placeholder={s.passwordHint} />
+              <button type="button" className="access-eye" aria-label={showPassword ? s.hide : s.show} onClick={() => setShowPassword((v) => !v)}>
+                {showPassword ? s.hide : s.show}
               </button>
             </div>
             <label className="access-terms">
               <input type="checkbox" checked={terms} onChange={(event) => setTerms(event.target.checked)} />
-              <span>I agree to the terms of use and to CivicSync processing this report.</span>
+              <span>{s.terms}</span>
             </label>
             {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
             <button disabled={busy} className="btn primary access-submit" type="submit">
-              {busy ? "Sending code..." : "Create account"} <LuArrowRight />
+              {busy ? s.sendingCode : s.createAccount} <LuArrowRight />
             </button>
-            <small>We email a 6-digit code and activate the account once you enter it.</small>
+            <small>{s.codeNote}</small>
           </form>
         )}
-        <p className="access-switch">Already have an account? <button type="button" className="linklike" onClick={() => goTo("signin")}>Sign in</button></p>
-        <p className="access-switch"><button type="button" className="linklike" onClick={() => goTo("staff")}>Staff sign-in</button></p>
+        <p className="access-switch">{s.haveAccount} <button type="button" className="linklike" onClick={() => goTo("signin")}>{s.signIn}</button></p>
+        <p className="access-switch"><button type="button" className="linklike" onClick={() => goTo("staff")}>{s.staffSignIn}</button></p>
       </aside>
     );
   }
@@ -169,99 +170,95 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice }) {
   if (view === "staff") {
     return (
       <aside className="landing-access">
-        <span className="access-kicker"><LuShieldCheck /> Staff access</span>
-        <h2>Staff sign-in</h2>
+        <span className="access-kicker"><LuShieldCheck /> {s.staffTitle}</span>
+        <h2>{s.staffTitle}</h2>
         {stage === "code" ? codeForm : (
           <form className="access-form" onSubmit={submitStaff}>
-            <p className="muted">Staff accounts sign in with the account email, the password an administrator set, and a code emailed to that address.</p>
-            <label htmlFor="access-email">Staff email</label>
+            <p className="muted">{s.staffLead}</p>
+            <label htmlFor="access-email">{s.staffEmail}</label>
             <input id="access-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
-            <label htmlFor="access-password">Password</label>
+            <label htmlFor="access-password">{s.password}</label>
             <div className="access-password">
               <input id="access-password" type={showPassword ? "text" : "password"} autoComplete="current-password" maxLength={200} value={password}
-                onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
-              <button type="button" className="access-eye" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((v) => !v)}>
-                {showPassword ? "Hide" : "Show"}
+                onChange={(event) => setPassword(event.target.value)} placeholder={s.password} />
+              <button type="button" className="access-eye" aria-label={showPassword ? s.hide : s.show} onClick={() => setShowPassword((v) => !v)}>
+                {showPassword ? s.hide : s.show}
               </button>
             </div>
             {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
             <button disabled={busy} className="btn primary access-submit" type="submit">
-              {busy ? "Checking..." : "Continue"} <LuArrowRight />
+              {busy ? s.checking : s.continue} <LuArrowRight />
             </button>
           </form>
         )}
-        <p className="access-switch">Not staff? <button type="button" className="linklike" onClick={() => goTo("signin")}>Citizen sign-in</button></p>
+        <p className="access-switch">{s.notStaff} <button type="button" className="linklike" onClick={() => goTo("signin")}>{s.citizenSignIn}</button></p>
       </aside>
     );
   }
 
   return (
     <aside className="landing-access">
-      <span className="access-kicker"><LuShieldCheck /> CivicSync access</span>
+      <span className="access-kicker"><LuShieldCheck /> {s.accessKicker}</span>
       {providersRow}
-      <h2>Sign in</h2>
+      <h2>{s.signIn}</h2>
       {stage === "code" ? codeForm : (
         <form className="access-form" onSubmit={submitSignin}>
-          <p className="muted">Enter the email on your account and we send a 6-digit code.</p>
-          <label htmlFor="access-email">Email</label>
+          <p className="muted">{s.signInLead}</p>
+          <label htmlFor="access-email">{s.email}</label>
           <input id="access-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
           {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
           <button disabled={busy} className="btn primary access-submit" type="submit">
-            {busy ? "Sending code..." : "Continue with email"} <LuArrowRight />
+            {busy ? s.sendingCode : s.continueWithEmail} <LuArrowRight />
           </button>
         </form>
       )}
-      <p className="access-switch">New to CivicSync? <button type="button" className="linklike" onClick={() => goTo("signup")}>Create an account</button></p>
-      <p className="access-switch"><button type="button" className="linklike" onClick={() => goTo("staff")}>Staff sign-in</button></p>
+      <p className="access-switch">{s.newHere} <button type="button" className="linklike" onClick={() => goTo("signup")}>{s.createAccountLink}</button></p>
+      <p className="access-switch"><button type="button" className="linklike" onClick={() => goTo("staff")}>{s.staffSignIn}</button></p>
     </aside>
   );
 }
 
-export default function Landing({ go, theme, toggle, auth, onAuth, onSignOut, onSession, notice }) {
-  const cards = [
-    [LuUser, "Citizen Portal", "Report an issue in seconds, track it live, and watch missed deadlines climb to higher authority.", "report"],
-    [LuBuilding2, auth?.role === "public" ? "Staff dashboard (staff sign-in required)" : "Official Dashboard", auth?.role === "public" ? "You are signed in as a citizen. Sign out above and sign in with a staff account to use this dashboard." : "Assigned complaints, deadlines, internal escalations and repair review. Staff sign-in required.", auth?.role === "public" ? "landing" : "overview"],
-    [LuGlobe, "Public Dashboard", "Open city statistics, department performance and a public complaint feed. Transparency for everyone.", "public"],
+export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onSignOut, onSession, notice }) {
+  const s = strings(lang);
+  const portals = [
+    [s.citizen, "report"],
+    [s.official, auth?.role === "public" ? "landing" : "overview"],
+    [s.public, "public"],
   ];
   return (
     <div className="landing">
       <div className="wrap">
-        <div className="landing-top">
-          <Logo sub="Civic Issue Escalation" />
-          <div style={{ display: "flex", gap: 12 }}>
+        <header className="landing-top">
+          <Logo sub={s.eyebrow} />
+          <nav className="landing-nav" aria-label="Portals">
+            {portals.map(([label, to]) => (
+              <button key={label} type="button" className="nav-link" onClick={() => go(to)}>{label}</button>
+            ))}
+          </nav>
+          <div className="landing-actions">
+            <button type="button" className="lang-btn" onClick={toggleLang} aria-label={lang === "en" ? "भाषा बदलें" : "Switch language"}>
+              {lang === "en" ? "हिं" : "EN"}
+            </button>
             <ThemeBtn theme={theme} toggle={toggle} />
-            <button className="btn soft" style={{ border: "1px solid #f1c0ac" }} onClick={() => go("report")}>Report an Issue</button>
+            <button className="btn primary" onClick={() => go("report")}>{s.reportIssue}</button>
           </div>
-        </div>
+        </header>
         <div className="landing-content">
           <div className="landing-hero">
             <div className="landing-intro">
-              <div className="eyebrow" style={{ color: "var(--accent)", letterSpacing: "0.2em" }}>Civic Issue Escalation System</div>
-              <h1>Your neighbourhood.<br />Your voice, <em>followed through.</em></h1>
-              <p className="lead">
-                Report civic issues, track response deadlines and review repair evidence from one place.
-              </p>
+              <div className="eyebrow">{s.eyebrow}</div>
+              <h1>{s.heroA}<br />{s.heroB}<em>{s.heroEm}</em></h1>
+              <p className="lead">{s.lead}</p>
               <div className="chips">
-                <span><LuMapPin /> Optional GPS</span>
-                <span><LuTimer /> Deadline tracking</span>
-                <span><LuShieldCheck /> Escalation tracking</span>
+                <span><LuMapPin /> {s.chipGps}</span>
+                <span><LuTimer /> {s.chipDeadline}</span>
+                <span><LuShieldCheck /> {s.chipEscalation}</span>
               </div>
             </div>
-            <LandingAccess notice={notice} auth={auth} onAuth={onAuth} onSignOut={onSignOut} onSession={onSession} go={go} />
-          </div>
-
-          <div className="portal-grid">
-            {cards.map(([I, t, d, to]) => (
-              <button key={t} className="card portal" onClick={() => go(to)}>
-                <div className="ic"><I /></div>
-                <h3>{t}</h3>
-                <p>{d}</p>
-                <span className="open">Open <LuArrowRight /></span>
-              </button>
-            ))}
+            <LandingAccess notice={notice} auth={auth} onSignOut={onSignOut} onSession={onSession} go={go} s={s} />
           </div>
         </div>
-        <div className="landing-tagline">CivicSync: Stay connected. Stay impactful.</div>
+        <div className="landing-tagline">{s.tagline}</div>
       </div>
     </div>
   );
