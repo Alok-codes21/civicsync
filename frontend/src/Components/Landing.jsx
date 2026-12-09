@@ -4,7 +4,7 @@ import { LuMapPin, LuTimer, LuShieldCheck, LuGlobe, LuArrowRight, LuLogOut } fro
 import { Logo, ThemeBtn } from "./ui";
 import { strings } from "../strings";
 
-function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
+function LandingAccess({ auth, onSignOut, onSession, go, notice, s, next }) {
   const [view, setView] = useState("signin");
   const [providers, setProviders] = useState(null);
   const [stage, setStage] = useState("form");
@@ -221,6 +221,7 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
       <h2>{s.signIn}</h2>
       {stage === "code" ? codeForm : (
         <form className="access-form" onSubmit={submitSignin}>
+          {next === "report" && <p className="access-intent" role="status">{s.signInToReport}</p>}
           <p className="muted">{s.signInLead}</p>
           <label htmlFor="access-email">{s.email}</label>
           <input id="access-email" type="email" autoComplete="email" aria-invalid={fieldErrors.email ? true : undefined} aria-describedby={fieldErrors.email ? "err-access-email" : undefined} value={email} onChange={(event) => { clearField("email"); setEmail(event.target.value); }} placeholder="you@example.com" />
@@ -237,7 +238,7 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
   );
 }
 
-export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onSignOut, onSession, notice }) {
+export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onSignOut, onSession, notice, next }) {
   const s = strings(lang);
   const portals = [
     [s.citizen, "report"],
@@ -275,7 +276,7 @@ export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onS
                 <span><LuShieldCheck /> {s.chipEscalation}</span>
               </div>
             </div>
-            <LandingAccess notice={notice} auth={auth} onSignOut={onSignOut} onSession={onSession} go={go} s={s} />
+            <LandingAccess notice={notice} next={next} auth={auth} onSignOut={onSignOut} onSession={onSession} go={go} s={s} />
           </div>
         </div>
         <div className="landing-tagline">{s.tagline}</div>

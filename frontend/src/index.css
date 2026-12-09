@@ -512,3 +512,5 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 .stage-step.is-current{color:var(--text);font-weight:600}
 .stage-step.is-current .stage-dot{border-color:var(--accent);background:var(--accent-soft)}
 @media (max-width:760px){.stage-strip{gap:4px 8px}.stage-step{font-size:11.5px}}
+
+.access-intent{margin:0 0 10px;padding:9px 11px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:6px;font-size:12.5px;line-height:1.5;color:var(--text)}

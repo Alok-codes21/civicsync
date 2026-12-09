@@ -75,7 +75,9 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [grievanceNotifications, setGrievanceNotifications] = useState([]);
-  const links = [["landing", s.home], ["report", s.report], ["mine", s.myComplaints], ["drafts", s.drafts], ["public", s.public]];
+  const links = auth
+    ? [["landing", s.home], ["report", s.report], ["mine", s.myComplaints], ["drafts", s.drafts], ["public", s.public]]
+    : [["landing", s.home], ["report", s.report], ["public", s.public]];
   const toggleNotifications = () => {
     if (notificationsOpen) {
       setNotificationsOpen(false);
@@ -123,6 +125,7 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
             {links.map(([k, l]) => (
               <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={(page === k || (k === "mine" && page === "detail") ? "active" : "") + (k === "public" ? " desk-only" : "")}>{l}</Link>
             ))}
+            {!auth && <Link to="/" className="btn sm">{s.signIn}</Link>}
             <span className="sp" />
             <Link to="/operations" className="btn sm desk-only">{s.metrics}</Link><Link to="/service" className="btn sm desk-only">{s.serviceInfo}</Link>
             <div className="more-wrap mob-only">
