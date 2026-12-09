@@ -163,7 +163,7 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
           </div>
         </div>
       </header>
-      <main className="c-page">{children}</main>
+      <main className="c-page">{children}<p className="project-note">{s.projectNote}</p></main>
     </>
   );
 }
@@ -201,7 +201,7 @@ export function OfficialShell({ page, go, theme, toggle, toggleLang, children, o
           </button>
         ))}
       </nav>
-      <main className="o-main">{children}</main>
+      <main className="o-main">{children}<p className="project-note">{s.projectNote}</p></main>
     </div>
   );
 }

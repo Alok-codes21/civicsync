@@ -260,6 +260,7 @@ export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onS
           </div>
         </div>
         <div className="landing-tagline">{s.tagline}</div>
+        <p className="project-note">{s.projectNote}</p>
       </div>
     </div>
   );
