@@ -8,9 +8,10 @@ import { complaints, categories } from "./data";
 import { StatusBadge, PriorityBadge, LevelBadge, statusLabel } from "./ui";
 import { strings } from "../strings.js";
 
-const Back = ({ onClick }) => (
-  <button className="back" onClick={onClick}><LuArrowLeft /> Back</button>
-);
+const Back = ({ onClick }) => {
+  const t = strings(document.documentElement.lang || "en");
+  return <button className="back" onClick={onClick}><LuArrowLeft /> {t.back}</button>;
+};
 
 const MapBox = ({ label, extra }) => (<div className="location-disclosure"><small>Location supplied by reporter, not independently verified.</small><p>{label}</p>{extra}</div>);
 const words = (value) => new Set(
@@ -44,6 +45,7 @@ const findDuplicates = (report, complaints) => {
 };
 
 export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplaints, draft, assisted=false }) {
+  const t = strings(document.documentElement.lang || "en");
   const [f, setF] = useState(() => draft ? {
     ...draft,
     intakeKey: draft.intakeKey||crypto.randomUUID(),
@@ -143,44 +145,44 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
   return (
     <>
       <Back onClick={cancel} />
-      <h1 className="page-title">Report a Complaint</h1>
-      <p className="page-sub">Fields marked * are required. Add a location to help the right team find the issue.</p>
+      <h1 className="page-title">{t.reportTitlePage}</h1>
+      <p className="page-sub">{t.reportSubtitle}</p>
       <form className="form-grid" onSubmit={submit}>
         <div>
           <div className="card form-card">
-            {assisted&&<section><h2>Assisted intake</h2><p>Use a known citizen username, or leave blank for an unclaimed report. No claim/recovery or SMS verification is available. Language metadata does not translate this form.</p><label className="field">Citizen username (optional)<input value={f.citizenUsername||''} onChange={set('citizenUsername')}/></label><label className="field">Intake channel<select value={f.channel||'assisted'} onChange={set('channel')}>{['assisted','phone','desk','offline'].map(x=><option key={x}>{x}</option>)}</select></label><label className="field">Report language<select value={f.language||'en'} onChange={set('language')}><option value="en">English</option><option value="hi">Hindi (some service messages only)</option></select></label><label className="field">Citizen phone (optional, unverified)<input type="tel" value={f.phone||''} onChange={set('phone')}/></label></section>}
-            <div className="field"><label htmlFor="report-title">Complaint title *</label>
-              <input id="report-title" maxLength={140} required value={f.title} onChange={set("title")} placeholder="e.g. Deep pothole near the market crossing" /></div>
-            <div className="field"><label htmlFor="report-category">Category *</label>
+            {assisted&&<section><h2>{t.assistedIntakeTitle}</h2><p>{t.assistedIntakeLead}</p><label className="field">{t.citizenUsername}<input value={f.citizenUsername||''} onChange={set('citizenUsername')}/></label><label className="field">{t.intakeChannel}<select value={f.channel||'assisted'} onChange={set('channel')}>{['assisted','phone','desk','offline'].map(x=><option key={x}>{x}</option>)}</select></label><label className="field">{t.reportLanguage}<select value={f.language||'en'} onChange={set('language')}><option value="en">English</option><option value="hi">{t.hindiSome}</option></select></label><label className="field">{t.citizenPhone}<input type="tel" value={f.phone||''} onChange={set('phone')}/></label></section>}
+            <div className="field"><label htmlFor="report-title">{t.complaintTitle}</label>
+              <input id="report-title" maxLength={140} required value={f.title} onChange={set("title")} placeholder={t.titlePlaceholder} /></div>
+            <div className="field"><label htmlFor="report-category">{t.categoryLabel}</label>
               <select id="report-category" required value={f.category} onChange={set("category")}>
-                <option value="">Select category</option>
+                <option value="">{t.selectCategory}</option>
                 {categories.map((c) => <option key={c}>{c}</option>)}
               </select></div>
-            <div className="field" style={{ marginBottom: 0 }}><label htmlFor="report-desc">Description *</label>
-              <textarea id="report-desc" maxLength={4000} required value={f.desc} onChange={set("desc")} placeholder="What is the problem? Since when? Who is affected?" /></div>
+            <div className="field" style={{ marginBottom: 0 }}><label htmlFor="report-desc">{t.descriptionLabel}</label>
+              <textarea id="report-desc" maxLength={4000} required value={f.desc} onChange={set("desc")} placeholder={t.descPlaceholder} /></div>
           </div>
           <div className="card form-card">
-            <fieldset><legend>Reported hazards (optional)</legend><p>Choose only what you observed. These reports help set the complaint priority and response deadline; they are not verified hazards or an emergency dispatch service.</p>{Object.entries({open_manhole:'Open manhole',live_wire:'Live wire',unsafe_road:'Unsafe road',water_loss:'Water loss',blocked_access:'Blocked access'}).map(([code,label])=><label className="hazard-option" key={code}><input type="checkbox" checked={(f.hazards||[]).includes(code)} onChange={e=>setF(current=>({...current,hazards:e.target.checked?[...(current.hazards||[]),code]:(current.hazards||[]).filter(x=>x!==code)}))}/>{label}</label>)}</fieldset>
+            <fieldset><legend>{t.hazardsLegend}</legend><p>{t.hazardsLead}</p>{Object.entries({open_manhole:t.hazardManhole,live_wire:t.hazardWire,unsafe_road:t.hazardRoad,water_loss:t.hazardWater,blocked_access:t.hazardAccess}).map(([code,label])=><label className="hazard-option" key={code}><input type="checkbox" checked={(f.hazards||[]).includes(code)} onChange={e=>setF(current=>({...current,hazards:e.target.checked?[...(current.hazards||[]),code]:(current.hazards||[]).filter(x=>x!==code)}))}/>{label}</label>)}</fieldset>
           </div>
           <div className="card form-card">
             <div className="field" style={{ marginBottom: 0 }}>
-              <label>Photos (up to 4)</label>
+              <label>{t.photosLabel}</label>
               <div className="uploads">
                 <input ref={cameraInput} className="visually-hidden" type="file" accept="image/png,image/jpeg" capture="environment" onChange={addPhotos} />
                 <input ref={galleryInput} className="visually-hidden" type="file" accept="image/png,image/jpeg" multiple onChange={addPhotos} />
-                <button className="upload-box" type="button" aria-label="Take a photo" title="Take a photo"
+                <button className="upload-box" type="button" aria-label={t.takePhoto} title={t.takePhoto}
                   disabled={f.photos.length >= 4} onClick={() => cameraInput.current?.click()}><LuCamera /></button>
-                <button className="upload-box" type="button" aria-label="Upload photos" title="Upload photos"
+                <button className="upload-box" type="button" aria-label={t.uploadPhotos} title={t.uploadPhotos}
                   disabled={f.photos.length >= 4} onClick={() => galleryInput.current?.click()}><LuUpload /></button>
               </div>
-              <small className="muted">Take Photo opens your camera on supported devices. Upload photos from your device.</small>
+              <small className="muted">{t.photosHint}</small>
               {photoError && <small className="upload-error" role="alert">{photoError}</small>}
               {f.photos.length > 0 && (
                 <div className="photo-previews">
                   {f.photos.map((photo, index) => (
                     <div className="photo-preview" key={photo.url}>
                       <img src={photo.url} alt={`Complaint attachment ${index + 1}`} />
-                      <button type="button" onClick={() => removePhoto(index)} aria-label={`Remove photo ${index + 1}`}>Remove</button>
+                      <button type="button" onClick={() => removePhoto(index)} aria-label={`${t.removePhoto} ${index + 1}`}>{t.removePhoto}</button>
                     </div>
                   ))}
                 </div>
@@ -188,14 +190,14 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
             </div>
           </div>
           <div className="card form-card">
-            <div className="field"><label htmlFor="report-ward">Ward / locality *</label><input id="report-ward" maxLength={140} required value={f.ward || ""} onChange={set("ward")} placeholder="e.g. 38" /></div><div className="field">
-              <label htmlFor="report-address">Location or address *</label>
+            <div className="field"><label htmlFor="report-ward">{t.wardLabel}</label><input id="report-ward" maxLength={140} required value={f.ward || ""} onChange={set("ward")} placeholder="e.g. 38" /></div><div className="field">
+              <label htmlFor="report-address">{t.addressLabel}</label>
               <input id="report-address" maxLength={180} required={f.location.latitude == null} value={f.location.address}
                 onChange={(e) => setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } }))}
-                placeholder="Street, landmark, or neighborhood" />
+                placeholder={t.addressPlaceholder} />
             </div>
             <button className="btn" type="button" onClick={getLocation} disabled={locating}>
-              <LuMapPin /> {locating ? "Finding location..." : "Use my current location"}
+              <LuMapPin /> {locating ? t.findingLocation : t.useLocation}
             </button>
             {f.location.latitude != null && (
               <p className="location-coordinates" aria-live="polite">
@@ -207,30 +209,30 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
             <div style={{ marginTop: 14 }}>
               <MapBox label={f.location.latitude != null
                 ? `${f.location.latitude.toFixed(4)}, ${f.location.longitude.toFixed(4)}`
-                : f.location.address || "Enter a location above. No GPS location selected."} />
+                : f.location.address || t.noGpsSelected} />
             </div>
           </div>
         </div>
         <div>
           <div className="card form-card" style={{ marginBottom: 16 }}>
-            <h3 style={{ fontFamily: "var(--sans)", fontSize: 15, fontWeight: 500 }}>Before you submit</h3>
+            <h3 style={{ fontFamily: "var(--sans)", fontSize: 15, fontWeight: 500 }}>{t.beforeSubmit}</h3>
             <p className="muted" style={{ fontSize: 13, margin: "8px 0 14px", lineHeight: 1.5 }}>
-              Duplicate suggestions are review hints, not proof. Your report remains a separate case.
+              {t.duplicateLead}
             </p>
             <button className="btn" type="button" style={{ width: "100%" }}
               disabled={!f.category || !f.title.trim()} onClick={checkDuplicates}>
-              <LuSearch /> Check Duplicate
+              <LuSearch /> {t.checkDuplicate}
             </button>
             {duplicateMatches && (
               <div className="duplicate-results" aria-live="polite">
                 {duplicateMatches.length === 0
-                  ? <p className="muted">No suggestions from the currently loaded reports. More possible related complaints are checked after submission.</p>
+                  ? <p className="muted">{t.noSuggestions}</p>
                   : <>
-                    <p className="muted">{duplicateMatches.length} possible {duplicateMatches.length === 1 ? "match" : "matches"}:</p>
+                    <p className="muted">{duplicateMatches.length} {t.possibleMatches}:</p>
                     {duplicateMatches.slice(0, 5).map((complaint) => (
                       <div className="duplicate-item" key={complaint.id}>
-                        <div><b>{complaint.title}</b><small>{complaint.id} · {complaint.ward || complaint.address || "Private location hidden"}</small></div>
-                        <button type="button" className="btn sm" onClick={() => go("detail", complaint.id)}>View</button>
+                        <div><b>{complaint.title}</b><small>{complaint.id} · {complaint.ward || complaint.address || t.privateLocationHidden}</small></div>
+                        <button type="button" className="btn sm" onClick={() => go("detail", complaint.id)}>{t.viewBtn}</button>
                       </div>
                     ))}
                   </>
@@ -240,16 +242,16 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
           </div>
           <label className="consent">
             <input type="checkbox" required checked={f.ok} onChange={set("ok")} />
-            <span>I confirm this report is genuine and I consent to its processing for this civic report. *</span>
+            <span>{t.consent}</span>
           </label>
           <button className="btn primary" type="submit" style={{ width: "100%", height: 48, fontSize: 14 }} disabled={!f.ok || submitting}>
-            {submitting ? "Saving complaint..." : "Submit Complaint"}
+            {submitting ? t.savingComplaint : t.submitComplaint}
           </button>
           <div className="row2" style={{ marginTop: 16 }}>
             <button className="btn" type="button" disabled={savingDraft} onClick={saveDraft}>
-              <LuSave /> {savingDraft ? "Saving..." : "Save Draft"}
+              <LuSave /> {savingDraft ? t.saving : t.saveDraft}
             </button>
-            <button className="btn" type="button" onClick={cancel}>Cancel</button>
+            <button className="btn" type="button" onClick={cancel}>{t.cancel}</button>
           </div>
         </div>
       </form>

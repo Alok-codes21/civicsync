@@ -18,6 +18,7 @@ const staff=['official','supervisor','reviewer','intake'];
 function Workspace(){
  const [theme,toggle]=useTheme(),[lang,toggleLang]=useLanguage(), navigate=useNavigate(),location=useLocation();
  const t=strings(lang);
+ useEffect(()=>{document.title=t.title;},[t]);
  const parts=location.pathname.split('/').filter(Boolean),page=parts[0]||'landing',id=parts[1]?decodeCaseId(parts[1]):undefined;
  const identity=useRef(0),refreshGeneration=useRef(0),intakePhotos=useRef([]);
  const [user,setUser]=useState(null),[ready,setReady]=useState(false),[list,setList]=useState([]),[publicList,setPublicList]=useState([]),[mineTotal,setMineTotal]=useState(0),[publicTotal,setPublicTotal]=useState(0),[privateLoaded,setPrivateLoaded]=useState(false),[publicLoaded,setPublicLoaded]=useState(false),[queue,setQueue]=useState({transfers:[],extensions:[]}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[lastUpdated,setLastUpdated]=useState(null),[refreshFailed,setRefreshFailed]=useState(false),[created,setCreated]=useState(null),[pendingPhotos,setPendingPhotos]=useState([]),[retryingPhotos,setRetryingPhotos]=useState(false);
