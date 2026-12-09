@@ -172,7 +172,7 @@ const signupAttempts = require('./signup.cjs').mount({ app, db, scryptAsync, has
    accounts; staff roles keep username + password (see server/accounts.cjs). */
 const mailer = require('./mailer.cjs')
 const accounts = require('./accounts.cjs')
-const otpAuth = require('./auth-otp.cjs').mount({ app, db, hashToken, mailer })
+const otpAuth = require('./auth-otp.cjs').mount({ app, db, hashToken, mailer, verifyPassword: verifyPasswordAsync })
 const googleAuth = require('./auth-google.cjs').mount({ app, db, hashToken })
 
 // Tells the frontend which sign-in methods this deployment can actually offer.
@@ -206,6 +206,17 @@ app.post('/api/login', async (req, res) => {
     return res.status(401).json({ error: 'Invalid username or password' })
   }
   loginFailures.delete(key)
+  // Staff roles with an email on the account (every account an operator provisions) need
+  // the second factor: this endpoint never issues their session, and says so only after the
+  // password is known to be correct. A local demo seed without an email keeps the old
+  // password path so the demo works offline; a hosted deployment seeds no staff at all.
+  if (u.role !== 'citizen' && u.email) {
+    return res.status(409).json({
+      error: 'Staff accounts sign in with their password and a code emailed to the address on the account.',
+      staffCodeRequired: true,
+      username: u.username,
+    })
+  }
   const token = crypto.randomBytes(24).toString('hex')
   db.prepare('INSERT INTO tokens VALUES (?,?,?)').run(hashToken(token), u.username, now)
   res.json({ token, user: { username: u.username, name: u.name, role: u.role } })

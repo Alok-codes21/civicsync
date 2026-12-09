@@ -16,7 +16,7 @@ test('round 9: public and unrelated-citizen responses never leak private markers
  // 1. public tracking (no token): fields present, markers absent, generic latestUpdate, empty timeline
  let r=await rawJson('/api/complaints/'+ack,null)
  assert.equal(r.status,200);for(const m of markers)assert.ok(!r.text.includes(m),`public response leaks ${m}`)
- let d=JSON.parse(r.text).complaint;assert.equal(d.id,ack);assert.equal(d.category,'Garbage Collection');assert.ok(d.dept&&d.deadline&&d.priority!==undefined&&d.escalationLevel!==undefined&&d.legacyDemo!==undefined)
+ let d=JSON.parse(r.text).complaint;assert.equal(d.id,ack);assert.equal(d.category,'Garbage Collection');assert.ok(d.dept&&d.deadline&&d.priority!==undefined&&d.escalationLevel!==undefined&&d.legacyRecord!==undefined)
  assert.match(d.latestUpdate,/Public tracking omits private complaint details/);assert.deepEqual(d.timeline,[])
  // 2. unrelated citizen: detail + list (found by id), same contract
  r=await rawJson('/api/complaints/'+ack,'citizen2');assert.equal(r.status,200);for(const m of markers)assert.ok(!r.text.includes(m),`unrelated citizen detail leaks ${m}`)

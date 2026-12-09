@@ -39,7 +39,7 @@ test('round 3: a failing maintenance step is logged and does not stop later step
  const logs2=[];_runMaintenance(m=>logs2.push(m));assert.deepEqual(logs2,[])
 })
 test('round 3: provisioning script rejects bad display names and creates nothing',()=>{
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prov-')),dbp=path.join(dir,'t.db'),run=(user,name)=>spawnSync(process.execPath,['scripts/provision-user.cjs',user,name,'official'],{input:'a-long-test-password-1\n',env:{...process.env,DB_PATH:dbp,DEMO_MODE:'false'},encoding:'utf8'})
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prov-')),dbp=path.join(dir,'t.db'),run=(user,name)=>spawnSync(process.execPath,['scripts/provision-user.cjs',user,name,'official',user+'@example.com'],{input:'a-long-test-password-1\n',env:{...process.env,DB_PATH:dbp,DEMO_MODE:'false'},encoding:'utf8'})
  for(const [u,n] of [['prov1',''],['prov2','   '],['prov3','x'.repeat(101)],['prov4','bad\u0007name']])assert.notEqual(run(u,n).status,0,u)
  const ok=run('prov5','  Valid Name  ');assert.equal(ok.status,0,ok.stderr)
  const Database=require('better-sqlite3'),d=new Database(dbp,{readonly:true});

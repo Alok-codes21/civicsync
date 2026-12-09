@@ -44,7 +44,7 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
   db.exec(`CREATE TABLE IF NOT EXISTS intake_keys(actor TEXT,key TEXT,digest TEXT,complaintId TEXT,PRIMARY KEY(actor,key));`)
   db.exec('UPDATE complaints SET originalDeadlineTs=deadlineTs WHERE originalDeadlineTs IS NULL; UPDATE complaints SET issueId=id WHERE issueId IS NULL;')
   // Mark legacy records as unverified. Preserve their text only in the restricted legacy timeline.
-  db.exec("UPDATE complaints SET latestUpdate='Legacy demo record: historical evidence and verification claims are unverified.' WHERE author='' AND latestUpdate LIKE '%verif%'")
+  db.exec("UPDATE complaints SET latestUpdate='Imported record without author attribution: its evidence and verification claims are unverified.' WHERE author='' AND latestUpdate LIKE '%verif%'")
   if (process.env.DEMO_MODE === 'true') {
     const users = [['alok','Citizen','citizen'],['citizen2','Second citizen','citizen'],['verma','Verma (demo officer)','official'],['sharma','Sharma (demo officer)','official'],['reviewer','Independent demo reviewer','reviewer'],['supervisor','Demo supervisor','supervisor'],['assisted','Assisted reporting desk','intake']]
     // This repository is public, so a fixed demo password for a staff role means anyone
@@ -55,7 +55,9 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
     // even if nobody remembers to set PUBLIC_DEMO.
     const publicDemo = process.env.PUBLIC_DEMO === 'true' || process.env.RENDER === 'true'
     const staff = users.filter(([, , r]) => r !== 'citizen')
-    const seeded = publicDemo ? users.filter(([, , r]) => r === 'citizen') : users
+    const fixturesWanted = process.env.DEMO_SEED_USERS === 'true'
+    const seeded = publicDemo ? (fixturesWanted ? users.filter(([, , r]) => r === 'citizen') : []) : users
+    if (publicDemo && !fixturesWanted) console.log('Hosted deployment: no sample accounts are created; the database starts empty.')
     if (publicDemo && staff.length) console.warn('PUBLIC_DEMO: staff sample accounts are not created; provision real staff accounts with scripts/provision-user.cjs')
     // The sample password is not published either: a deployment seeds these accounts only
     // with a password the operator sets in the environment, and otherwise with a random one
@@ -65,6 +67,29 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
     for (const [u,n,r] of seeded) if (!db.prepare('SELECT 1 FROM users WHERE username=?').get(u)) db.prepare('INSERT INTO users(username,passhash,name,role) VALUES (?,?,?,?)').run(u,hashPassword(usableCitizenPassword),n,r)
     if (process.env.DEMO_GHAZIABAD_ROUTES === 'true') for (const r of reference.demoRoutes()) db.prepare('INSERT OR IGNORE INTO routes VALUES (?,?,?,?,?,0)').run(r.ward,r.category,r.dept,r.officer,r.supervisor)
     if (process.env.DEMO_ROUTES === 'true') for (const ward of DEMO_WARDS) for (const [category,dept] of Object.entries(DEPARTMENTS)) db.prepare('INSERT OR IGNORE INTO routes VALUES (?,?,?,?,?,0)').run(ward,category,dept,'verma','supervisor')
+  }
+  /* Operator-provisioned official account. A hosted deployment has no shell, and its
+     database is rebuilt from scratch on every deploy, so the operator sets two variables
+     in the host dashboard and the account exists again at each boot: a staff role, the
+     address its sign-in code is emailed to, and a password only the operator holds.
+     Nothing here is reachable from the web app: there is no route that creates a staff
+     account, and an existing non-staff account on that address is left alone. */
+  {
+    const accounts = require('./accounts.cjs')
+    const email = accounts.normalizeEmail(process.env.OFFICIAL_STAFF_EMAIL || '')
+    const password = String(process.env.OFFICIAL_STAFF_PASSWORD || '')
+    if (email && password.length >= 12) {
+      accounts.ensureIdentityColumns(db)
+      const existing = db.prepare('SELECT username, role FROM users WHERE email=?').get(email)
+      if (!existing) {
+        const name = accounts.sanitizeName(process.env.OFFICIAL_STAFF_NAME, 'Municipal official')
+        const username = accounts.uniqueUsername(db, email)
+        db.prepare('INSERT INTO users(username,passhash,name,role,email) VALUES (?,?,?,?,?)').run(username, hashPassword(password), name, 'official', email)
+        console.log(`Official staff account ready for ${email} as ${username} (password from OFFICIAL_STAFF_PASSWORD)`)
+      } else if (existing.role !== 'official') {
+        console.warn(`OFFICIAL_STAFF_EMAIL belongs to a ${existing.role} account; no staff account created`)
+      }
+    }
   }
   function configuredRoute(ward, category) {
     // Ignore the old seeded Lucknow routes unless explicitly running their demo.
@@ -114,7 +139,7 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
   function supervisor(u) { if(u?.role!=='supervisor') fail(403,'Supervisor required') }
   function serialize(c,u) {
     const overdue=c.status!=='Resolved'&&Date.now()>c.deadlineTs
-    const base={id:c.id,status:c.status,category:c.category,priority:c.priority,submittedAt:c.submittedAt,deadline:c.deadline,dept:c.dept,escalationLevel:c.escalationLevel,overdue,stage:c.status,legacyDemo:!c.author}
+    const base={id:c.id,status:c.status,category:c.category,priority:c.priority,submittedAt:c.submittedAt,deadline:c.deadline,dept:c.dept,escalationLevel:c.escalationLevel,overdue,stage:c.status,legacyRecord:!c.author}
     if(!member(u,c)) return {...base,latestUpdate:`${c.status}. Public tracking omits private complaint details.`,timeline:[]}
     const {submittedTs,deadlineTs,...rest}=c
     const suggestion=c.status==='Routing Review'&&['reviewer','supervisor'].includes(u.role)?{routingSuggestion:reference.suggestRoute(c)}:{}
@@ -240,8 +265,8 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
       audit('CONFIG',u.username,'Routing configuration updated',null,{...b,reason:note,verified:false});return {ok:true,verified:false,notice:'Configuration is not proof of municipal jurisdiction'}
     })
     route('post','/api/complaints/:id/route',(req,u,b)=>{supervisor(u);const c=complaint(req);if(c.status==='Resolved')fail(409,'Resolved complaints cannot be routed; owner must reopen first');const note=reason(b.reason),r=configuredRoute(c.ward,c.category);if(!r)fail(409,'Configure this ward and category first');return {complaint:serialize(change(c,u,'Jurisdiction routing reviewed',{dept:r.dept,officer:r.officer,status:'Assigned',accepted:0,routeVerified:0,latestUpdate:note}),u),jurisdiction:'configured_not_geographically_verified'}})
-    route('get','/api/staff',(req,u)=>{supervisor(u);return {staff:db.prepare("SELECT username,name FROM users WHERE role='official' ORDER BY username").all(),accountScope:'demo_staff_accounts_only'}})
-    route('post','/api/complaints/:id/assign',(req,u,b)=>{supervisor(u);const c=complaint(req);if(c.status==='Resolved')fail(409,'Resolved complaints cannot be assigned; owner must reopen first');const target=text(b.officer,64);if(!db.prepare("SELECT 1 FROM users WHERE username=? AND role='official'").get(target))fail(400,'Known officer required');if(target===c.officer)fail(400,'Complaint is already assigned to this officer');const note=reason(b.reason);const dept=DEPARTMENTS[c.category]||c.dept;return {complaint:serialize(change(c,u,'Officer assigned',{dept,officer:target,status:'Assigned',accepted:0,routeVerified:0,latestUpdate:note}),u),assignment:'supervisor_selected_demo_account'}})
+    route('get','/api/staff',(req,u)=>{supervisor(u);return {staff:db.prepare("SELECT username,name FROM users WHERE role='official' ORDER BY username").all(),accountScope:'staff_accounts_only'}})
+    route('post','/api/complaints/:id/assign',(req,u,b)=>{supervisor(u);const c=complaint(req);if(c.status==='Resolved')fail(409,'Resolved complaints cannot be assigned; owner must reopen first');const target=text(b.officer,64);if(!db.prepare("SELECT 1 FROM users WHERE username=? AND role='official'").get(target))fail(400,'Known officer required');if(target===c.officer)fail(400,'Complaint is already assigned to this officer');const note=reason(b.reason);const dept=DEPARTMENTS[c.category]||c.dept;return {complaint:serialize(change(c,u,'Officer assigned',{dept,officer:target,status:'Assigned',accepted:0,routeVerified:0,latestUpdate:note}),u),assignment:'supervisor_selected_staff_account'}})
     route('post','/api/complaints/:id/transfer',(req,u,b)=>{const c=complaint(req);worker(u,c);if(!db.prepare("SELECT 1 FROM users WHERE username=? AND role='official'").get(b.target)||b.target===c.officer)fail(400,'Different known officer required');if(db.prepare("SELECT 1 FROM transfers WHERE complaintId=? AND state='pending'").get(c.id))fail(409,'Transfer already pending');const note=reason(b.reason);const t=db.prepare('INSERT INTO transfers(complaintId,requester,target,reason) VALUES (?,?,?,?)').run(c.id,u.username,b.target,note);audit(c.id,u.username,'Transfer requested',null,{id:Number(t.lastInsertRowid),target:b.target,reason:note});return {transferId:Number(t.lastInsertRowid),ownerRemains:c.officer}})
     route('post','/api/transfers/:id/accept',(req,u)=>{const t=db.prepare('SELECT * FROM transfers WHERE id=?').get(numId(req.params.id));if(!t)fail(404,'Transfer not found');if(u?.username!==t.target)fail(403,'Target officer required');if(t.state!=='pending')fail(409,'Transfer not pending');const c=get(t.complaintId);if(!c)fail(404,'Complaint not found');if(c.status==='Resolved')fail(409,'Resolved complaint cannot change owner; reopen first');if(db.prepare("UPDATE transfers SET state='accepted' WHERE id=? AND state='pending'").run(t.id).changes!==1)fail(409,'Transfer not pending');return {complaint:serialize(change(c,u,'Transfer accepted',{officer:u.username,accepted:1}),u)}})
     route('post','/api/complaints/:id/extensions',(req,u,b)=>{const c=complaint(req);worker(u,c);const note=reason(b.reason);if(!Number.isSafeInteger(b.deadlineTs)||b.deadlineTs<=Math.max(c.deadlineTs,Date.now())||b.deadlineTs> Date.now()+30*86400000)fail(400,'Future deadline within 30 days required');if(db.prepare("SELECT 1 FROM extensions WHERE complaintId=? AND state='pending'").get(c.id))fail(409,'Extension pending');const x=db.prepare('INSERT INTO extensions(complaintId,requester,deadlineTs,reason) VALUES (?,?,?,?)').run(c.id,u.username,b.deadlineTs,note);audit(c.id,u.username,'Extension requested',null,{id:Number(x.lastInsertRowid),reason:note,deadlineTs:b.deadlineTs});return {extensionId:Number(x.lastInsertRowid),state:'pending'}})
@@ -345,7 +370,7 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
     route('post','/api/complaints/:id/escalations/:level/accept',(req,u,b)=>{supervisor(u);const c=complaint(req),level=escalationLevel(req.params.level),note=reason(b.reason);const task=db.prepare('SELECT * FROM escalation_tasks WHERE complaintId=? AND cycle=? AND level=?').get(c.id,c.reopenCount,level);if(!task)fail(404,'Escalation not found');if(task.state!=='pending')fail(409,'Already accepted');db.prepare("UPDATE escalation_tasks SET state='accepted',acceptedBy=? WHERE complaintId=? AND cycle=? AND level=?").run(u.username,c.id,c.reopenCount,level);audit(c.id,u.username,'Escalation accepted',task,{reason:note});return {ok:true,ownerRemains:c.officer}})
     route('get','/api/audit',(req,u)=>{supervisor(u);const rows=db.prepare('SELECT * FROM audit ORDER BY seq').all();let prev='',valid=true;for(const r of rows){const hash=crypto.createHash('sha256').update(JSON.stringify([r.complaintId,r.actor,r.action,r.ts,r.beforeJson,r.afterJson,r.prevHash])).digest('hex');if(r.prevHash!==prev||r.hash!==hash)valid=false;prev=r.hash}return {valid,events:rows,limit:'Local hash chain, not externally anchored; database administrators can replace the file'}})
     const metrics=analytics.metrics
-    route('get','/api/stats/public',()=>{sweep();return {...metrics(db.prepare("SELECT * FROM complaints WHERE author!=''").all()),excludesLegacyDemo:true,impactCausality:'not_established'}})
+    route('get','/api/stats/public',()=>{sweep();return {...metrics(db.prepare("SELECT * FROM complaints WHERE author!=''").all()),excludesLegacyRecords:true,impactCausality:'not_established'}})
     route('get','/api/stats/comparison',()=>{sweep();return {departments:analytics.comparison(db.prepare("SELECT * FROM complaints WHERE author!=''").all()),notice:'Category and severity standardization only when all strata have >=10 matured complaints; no ranking, calibration or causal claim'}})
     route('get','/api/stats/workload',(req,u)=>{supervisor(u);sweep();const rows=db.prepare("SELECT * FROM complaints WHERE author!=''").all();return {officers:[...new Set(rows.map(x=>x.officer))].map(officer=>({officer,...metrics(rows.filter(x=>x.officer===officer))})),ranking:null}})
     route('get','/api/stats/hotspots',(req,u)=>{supervisor(u);return {hotspots:analytics.clusters(db.prepare("SELECT * FROM complaints WHERE author!=''").all()),predictionModel:'not_trained',method:'150m connected components by category, 90-day window, 3 unique issues for review',limit:'Client coordinates and reporting bias; no asset failure probability'}})

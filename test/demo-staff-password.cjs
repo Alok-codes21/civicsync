@@ -3,8 +3,9 @@
    This repository is public and every earlier version documented demo123 as the password
    for the demo officer, reviewer and supervisor. On a deployment that other people can
    open, PUBLIC_DEMO=true stops those staff accounts being created at all, so nobody can
-   sign in as municipal staff with a password read from the repository. Citizen sample
-   logins stay (they carry no authority). Local demos are unchanged. */
+   sign in as municipal staff with a password read from the repository. A hosted
+   deployment seeds nothing whatsoever and starts on an empty database. Local demos are
+   unchanged. */
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
@@ -52,7 +53,7 @@ test('PUBLIC_DEMO creates no staff account, so the published password opens noth
   assert.equal(out.officer.status, 401)
   assert.equal(out.reviewer.status, 401)
   assert.equal(out.assisted.status, 401)
-  assert.equal(out.citizen.status, 200, 'citizen sample login still works and carries no authority')
+  assert.equal(out.citizen.status, 401, 'a hosted deployment seeds no sample account at all, citizen included')
   assert.equal(out.anonWorkQueue, 403, 'staff queue refuses no token')
   assert.equal(out.citizenWorkQueue, 403, 'staff queue refuses a citizen token')
 })
@@ -61,7 +62,7 @@ test('a hosted deployment (RENDER=true) is closed without any extra setting', ()
   const out = probe({ PUBLIC_DEMO: '', RENDER: 'true' })
   assert.equal(out.supervisor.status, 401)
   assert.equal(out.officer.status, 401)
-  assert.equal(out.citizen.status, 200)
+  assert.equal(out.citizen.status, 401, 'nothing is seeded on a hosted deployment, so the database starts empty')
 })
 
 test('a local demo (no PUBLIC_DEMO, not hosted) keeps the documented sample accounts', () => {

@@ -28,7 +28,7 @@ function num(value, fallback, min, max) {
    no limit here is keyed on the connection alone. */
 function clientIp(req) { return req.ip || (req.socket && req.socket.remoteAddress) || 'unknown' }
 
-function mount({ app, db, hashToken, mailer = require('./mailer.cjs') }) {
+function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPassword }) {
   accounts.ensureIdentityColumns(db)
   db.exec(`CREATE TABLE IF NOT EXISTS email_otps(
     email TEXT PRIMARY KEY,
@@ -119,7 +119,15 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs') }) {
     }
     record(emailSends, email, Date.now())
     record(ipSends, ip, Date.now())
+    const mode = req.body && req.body.mode === 'signup' ? 'signup' : req.body && req.body.mode === 'signin' ? 'signin' : null
     const existing = db.prepare('SELECT role FROM users WHERE email=?').get(email)
+    const citizen = existing && existing.role === 'citizen'
+    /* The tab the visitor is on decides what a code can do. Sign-in never creates an
+       account: an address without a citizen account is told so plainly and pointed at
+       sign up. Sign-up refuses an address that already has one. Staff addresses answer
+       like unknown ones here, so this cannot be used to find staff accounts. */
+    if (mode === 'signin' && !citizen) return res.status(404).json({ code: 'no_account', error: 'No account uses this email yet. Sign up to create one.' })
+    if (mode === 'signup' && citizen) return res.status(409).json({ code: 'account_exists', error: 'This email already has an account. Sign in instead.' })
     try {
       if (!existing || existing.role === 'citizen') await sendCode(email)
     } catch (err) {
@@ -159,8 +167,10 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs') }) {
       return invalid()
     }
     db.prepare('DELETE FROM email_otps WHERE email=?').run(email) // single use
+    const mode = req.body && req.body.mode === 'signup' ? 'signup' : req.body && req.body.mode === 'signin' ? 'signin' : null
     let user = db.prepare('SELECT * FROM users WHERE email=?').get(email)
     if (user && user.role !== 'citizen') return invalid() // generic: staff accounts are not disclosed
+    if (!user && mode === 'signin') return res.status(404).json({ code: 'no_account', error: 'No account uses this email yet. Sign up to create one.' })
     if (!user) {
       try {
         user = accounts.createCitizen(db, { email, name: req.body && req.body.name })
@@ -172,6 +182,93 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs') }) {
     } else {
       db.prepare('UPDATE users SET email_verified=1 WHERE username=?').run(user.username)
     }
+    res.json({ token: accounts.issueSession(db, hashToken, user.username), user: accounts.publicUser(user) })
+  })
+
+  /* Staff sign-in: the account password AND a code emailed to the staff account's own
+     address. A password alone never returns a session, and this path fails closed for
+     anything that is not a staff role: a citizen account, a staff account with no email,
+     or an unknown username all get the same refusal. The citizen code path above refuses
+     staff roles, so neither path can be used to cross over. */
+  const STAFF_ROLES = ['official', 'supervisor', 'reviewer', 'intake']
+  const staffStarts = new Map() // per connection|username password attempts, like /api/login
+  const maskEmail = email => {
+    const [name, domain] = String(email).split('@')
+    if (!domain) return 'your email address'
+    return `${name.slice(0, 1)}${'*'.repeat(Math.max(3, Math.min(6, name.length - 1)))}@${domain}`
+  }
+  function checkCode(email, code) {
+    const row = db.prepare('SELECT * FROM email_otps WHERE email=?').get(email)
+    if (!row) return 'invalid'
+    if (Date.now() > row.expiresTs || row.attempts >= maxAttempts) {
+      db.prepare('DELETE FROM email_otps WHERE email=?').run(email)
+      return 'invalid'
+    }
+    const expected = crypto.createHmac('sha256', hmacKey).update(`${email}:${row.salt}:${code}`).digest()
+    const stored = Buffer.from(row.codeHmac, 'hex')
+    const match = stored.length === expected.length && crypto.timingSafeEqual(stored, expected)
+    if (!match) {
+      const attempts = row.attempts + 1
+      if (attempts >= maxAttempts) db.prepare('DELETE FROM email_otps WHERE email=?').run(email)
+      else db.prepare('UPDATE email_otps SET attempts=? WHERE email=?').run(attempts, email)
+      return 'invalid'
+    }
+    db.prepare('DELETE FROM email_otps WHERE email=?').run(email) // single use
+    return 'ok'
+  }
+
+  app.post('/api/auth/staff/start', async (req, res) => {
+    if (!mailer.isEnabled()) return res.status(503).json({ error: 'Staff sign-in needs the email provider, which is not configured on this server' })
+    const username = typeof (req.body && req.body.username) === 'string' ? req.body.username.trim().toLowerCase() : ''
+    const password = typeof (req.body && req.body.password) === 'string' ? req.body.password : ''
+    const invalid = () => res.status(401).json({ error: 'That username and password do not match a staff account.' })
+    if (!username || !password || username.length > 60 || password.length > 200) return invalid()
+    const key = `${clientIp(req)}|${username}`
+    const waitSec = tooMany(staffStarts, key, 15 * 60 * 1000, 8)
+    if (waitSec) {
+      res.set('Retry-After', String(waitSec))
+      return res.status(429).json({ error: 'Too many staff sign-in attempts. Please wait and try again.', retryAfterSec: waitSec })
+    }
+    record(staffStarts, key, Date.now())
+    const user = db.prepare('SELECT * FROM users WHERE username=?').get(username)
+    if (!user || !STAFF_ROLES.includes(user.role)) return invalid()
+    if (!(await verifyPassword(password, user.passhash))) return invalid()
+    const email = accounts.normalizeEmail(user.email)
+    if (!email) return res.status(409).json({ error: 'This staff account has no email address for the second factor. An operator must add one.' })
+    const cooldown = sendCooldown(email, clientIp(req))
+    if (cooldown) {
+      res.set('Retry-After', String(cooldown))
+      return res.status(429).json({ error: 'A code was sent recently. Please wait before asking for another.', retryAfterSec: cooldown })
+    }
+    record(emailSends, email, Date.now())
+    record(ipSends, clientIp(req), Date.now())
+    try {
+      await sendCode(email)
+    } catch (err) {
+      console.error(`staff sign-in code delivery failed: ${err.message}`)
+      return res.status(502).json({ error: 'The sign-in code could not be sent right now. Please try again shortly.' })
+    }
+    res.status(202).json({ sent: true, email: maskEmail(email), expiresInSec: Math.round(ttlMs / 1000), resendAfterSec: Math.round(resendMs / 1000) })
+  })
+
+  app.post('/api/auth/staff/verify', (req, res) => {
+    const username = typeof (req.body && req.body.username) === 'string' ? req.body.username.trim().toLowerCase() : ''
+    const code = typeof (req.body && req.body.code) === 'string' ? req.body.code.trim() : ''
+    const invalid = () => res.status(401).json({ error: 'That code is not valid. Start the staff sign-in again.' })
+    if (!username || !/^\d{6}$/.test(code)) return invalid()
+    const user = db.prepare('SELECT * FROM users WHERE username=?').get(username)
+    if (!user || !STAFF_ROLES.includes(user.role)) return invalid()
+    const email = accounts.normalizeEmail(user.email)
+    if (!email) return invalid()
+    const verifyKey = `${clientIp(req)}|${email}`
+    const waitSec = tooMany(ipVerifies, verifyKey, 15 * 60 * 1000, perClientVerifyQuarter)
+    if (waitSec) {
+      res.set('Retry-After', String(waitSec))
+      return res.status(429).json({ error: 'Too many code attempts. Please wait and try again.', retryAfterSec: waitSec })
+    }
+    record(ipVerifies, verifyKey, Date.now())
+    if (checkCode(email, code) !== 'ok') return invalid()
+    db.prepare('UPDATE users SET email_verified=1 WHERE username=?').run(user.username)
     res.json({ token: accounts.issueSession(db, hashToken, user.username), user: accounts.publicUser(user) })
   })
 

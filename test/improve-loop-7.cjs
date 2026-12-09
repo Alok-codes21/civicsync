@@ -21,15 +21,15 @@ test('round 8: provision-user rejects bad input without creating an account',()=
 test('round 8: provision-user happy paths, newline handling, duplicate safety, db closed',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'civicsync-prov2-')),dbp=path.join(dir,'prov.db'),D=require('better-sqlite3')
  let r=prov(['newuser1','New User','citizen'],'valid password 123',dbp);assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/Local account created: newuser1 citizen/)
- r=prov(['newuser2','New User','reviewer'],'valid password 123\n',dbp);assert.equal(r.status,0,r.stderr)
- r=prov(['newuser3','New User','supervisor'],'valid password 123\r\n',dbp);assert.equal(r.status,0,r.stderr)
- r=prov(['newuser4','New User','intake'],'x'.repeat(512),dbp);assert.equal(r.status,0,r.stderr) // exactly 512 chars is accepted
+ r=prov(['newuser2','New User','reviewer','newuser2@example.com'],'valid password 123\n',dbp);assert.equal(r.status,0,r.stderr)
+ r=prov(['newuser3','New User','supervisor','newuser3@example.com'],'valid password 123\r\n',dbp);assert.equal(r.status,0,r.stderr)
+ r=prov(['newuser4','New User','intake','newuser4@example.com'],'x'.repeat(512),dbp);assert.equal(r.status,0,r.stderr) // exactly 512 chars is accepted
  const d=new D(dbp,{readonly:true})
  const u1=d.prepare("SELECT passhash,name FROM users WHERE username='newuser1'").get()
  assert.match(u1.passhash,/^scrypt:[0-9a-f]{32}:[0-9a-f]{128}$/);assert.equal(u1.name,'New User')
  d.close()
  // duplicate username: nonzero, original hash untouched, and the db is usable again (the database stays open and usable after a duplicate-account failure)
- r=prov(['newuser1','Other Name','official'],'different password 456',dbp);assert.notEqual(r.status,0);assert.match(r.stderr,/not overwritten/)
+ r=prov(['newuser1','Other Name','official','other@example.com'],'different password 456',dbp);assert.notEqual(r.status,0);assert.match(r.stderr,/not overwritten/)
  const d2=new D(dbp,{readonly:true})
  assert.equal(d2.prepare("SELECT name FROM users WHERE username='newuser1'").get().name,'New User')
  assert.equal(d2.prepare("SELECT count(*) n FROM users WHERE username LIKE 'newuser%'").get().n,4)

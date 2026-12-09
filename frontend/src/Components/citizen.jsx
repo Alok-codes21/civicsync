@@ -1,4 +1,3 @@
-import DemoNotice from "./demo-notice";
 import { useEffect, useRef, useState } from "react";
 import {
   LuArrowLeft, LuSearch, LuCamera, LuUpload, LuSave, LuMapPin, LuCheck, LuCopy,
@@ -145,7 +144,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
       <Back onClick={cancel} />
       <h1 className="page-title">Report a Complaint</h1>
       <p className="page-sub">Fields marked * are required. Add a location to help the right team find the issue.</p>
-      <DemoNotice upload/><form className="form-grid" onSubmit={submit}>
+      <form className="form-grid" onSubmit={submit}>
         <div>
           <div className="card form-card">
             {assisted&&<section><h2>Assisted intake</h2><p>Use a known citizen username, or leave blank for an unclaimed report. No claim/recovery or SMS verification is available. Language metadata does not translate this form.</p><label className="field">Citizen username (optional)<input value={f.citizenUsername||''} onChange={set('citizenUsername')}/></label><label className="field">Intake channel<select value={f.channel||'assisted'} onChange={set('channel')}>{['assisted','phone','desk','offline'].map(x=><option key={x}>{x}</option>)}</select></label><label className="field">Report language<select value={f.language||'en'} onChange={set('language')}><option value="en">English</option><option value="hi">Hindi (some service messages only)</option></select></label><label className="field">Citizen phone (optional, unverified)<input type="tel" value={f.phone||''} onChange={set('phone')}/></label></section>}
@@ -240,7 +239,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
           </div>
           <label className="consent">
             <input type="checkbox" required checked={f.ok} onChange={set("ok")} />
-            <span>I confirm this report is genuine and I consent to its processing for this civic prototype. *</span>
+            <span>I confirm this report is genuine and I consent to its processing for this civic report. *</span>
           </label>
           <button className="btn primary" type="submit" style={{ width: "100%", height: 48, fontSize: 14 }} disabled={!f.ok || submitting}>
             {submitting ? "Saving complaint..." : "Submit Complaint"}
@@ -297,7 +296,7 @@ export function Success({ c, go }) {
     <div className="success">
       <div className="check-circle"><LuCheck /></div>
       <h1>Complaint registered</h1>
-      <p className="lead">Your complaint is saved. Assignment and routing may still need manual review. Updates are available inside this prototype.</p>
+      <p className="lead">Your complaint is saved. Assignment and routing may still need manual review. Updates are available here as the complaint moves.</p>
       <div className="card reg-card">
         <div className="reg-head">
           <div><div className="eyebrow">Complaint ID</div><div className="reg-id">{c.id}</div></div>
