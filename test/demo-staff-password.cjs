@@ -57,8 +57,15 @@ test('PUBLIC_DEMO creates no staff account, so the published password opens noth
   assert.equal(out.citizenWorkQueue, 403, 'staff queue refuses a citizen token')
 })
 
-test('a local demo (no PUBLIC_DEMO) keeps the documented sample accounts', () => {
-  const out = probe({ PUBLIC_DEMO: '' })
+test('a hosted deployment (RENDER=true) is closed without any extra setting', () => {
+  const out = probe({ PUBLIC_DEMO: '', RENDER: 'true' })
+  assert.equal(out.supervisor.status, 401)
+  assert.equal(out.officer.status, 401)
+  assert.equal(out.citizen.status, 200)
+})
+
+test('a local demo (no PUBLIC_DEMO, not hosted) keeps the documented sample accounts', () => {
+  const out = probe({ PUBLIC_DEMO: '', RENDER: '' })
   assert.equal(out.supervisor.status, 200)
   assert.equal(out.supervisor.body.user.role, 'supervisor')
   assert.equal(out.citizen.status, 200)

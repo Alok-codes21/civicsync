@@ -51,7 +51,9 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
     // reading it can sign in as a municipal officer on any shared demo. A deployment that
     // other people can reach sets PUBLIC_DEMO=true: staff sample accounts are then not
     // created at all, and real staff accounts are provisioned by an operator.
-    const publicDemo = process.env.PUBLIC_DEMO === 'true'
+    // RENDER=true is set by the hosting platform itself, so a hosted deployment is closed
+    // even if nobody remembers to set PUBLIC_DEMO.
+    const publicDemo = process.env.PUBLIC_DEMO === 'true' || process.env.RENDER === 'true'
     const staff = users.filter(([, , r]) => r !== 'citizen')
     const seeded = publicDemo ? users.filter(([, , r]) => r === 'citizen') : users
     if (publicDemo && staff.length) console.warn('PUBLIC_DEMO: staff sample accounts are not created; provision real staff accounts with scripts/provision-user.cjs')
