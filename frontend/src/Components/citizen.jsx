@@ -286,36 +286,37 @@ export function Drafts({ list, onDelete, go }) {
 }
 
 export function Success({ c, go }) {
+  const t = strings(document.documentElement.lang || "en");
   const [copyStatus, setCopyStatus] = useState("");
   const copyId = async () => {
     try {
       await copyText(c.id);
-      setCopyStatus("Copied");
+      setCopyStatus(t.copied);
     } catch {
-      setCopyStatus("Copy failed");
+      setCopyStatus(t.copyFailed);
     }
   };
   return (
     <div className="success">
       <div className="check-circle"><LuCheck /></div>
-      <h1>Complaint registered</h1>
-      <p className="lead">Your complaint is saved. Assignment and routing may still need manual review. Updates are available here as the complaint moves.</p>
+      <h1>{t.complaintRegistered}</h1>
+      <p className="lead">{t.successLead}</p>
       <div className="card reg-card">
         <div className="reg-head">
-          <div><div className="eyebrow">Complaint ID</div><div className="reg-id">{c.id}</div></div>
+          <div><div className="eyebrow">{t.complaintIdLabel}</div><div className="reg-id">{c.id}</div></div>
           <StatusBadge s={c.status} />
         </div>
         <div className="reg-line"><LuMapPin /> {c.ward}</div>
         <div className="reg-line"><LuFileText /> {c.category}</div>
         <div className="deadline-note">
-          Expected response deadline: <b>{c.deadline}</b> (calculated by the service). Overdue cases enter the internal escalation queue.
+          {t.deadlineNote} <b>{c.deadline}</b> {t.deadlineNote2}
         </div>
       </div>
       <div className="actions-grid">
-        <button className="btn primary" onClick={() => go("detail", c.id)}>Track This Complaint</button>
-        <button className="btn" onClick={copyId}><LuCopy /> {copyStatus || "Copy Complaint ID"}</button>
-        <button className="btn" onClick={() => go("mine")}>View My Complaints</button>
-        <button className="btn" onClick={() => go("report")}><LuCirclePlus /> Report Another</button>
+        <button className="btn primary" onClick={() => go("detail", c.id)}>{t.trackComplaint}</button>
+        <button className="btn" onClick={copyId}><LuCopy /> {copyStatus || t.copyComplaintId}</button>
+        <button className="btn" onClick={() => go("mine")}>{t.viewMyComplaints}</button>
+        <button className="btn" onClick={() => go("report")}><LuCirclePlus /> {t.reportAnother}</button>
       </div>
     </div>
   );
@@ -323,6 +324,7 @@ export function Success({ c, go }) {
 
 const TABS = ["All", "Routing Review", "Assigned", "In Progress", "Verification Pending", "Overdue", "Escalated", "Resolved", "Reopened"];
 export function MyComplaints({ go, list }) {
+  const t = strings(document.documentElement.lang || "en");
   const [tab, setTab] = useState("All");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("newest");
@@ -338,13 +340,13 @@ export function MyComplaints({ go, list }) {
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div><h1 className="page-title">My Complaints</h1><p className="page-sub">{list.length} reports from this account</p></div>
-        <select className="btn" aria-label="Sort complaints" value={sort} onChange={(event) => setSort(event.target.value)} style={{ height: 36 }}>
-          <option value="newest">Sort: Newest</option><option value="oldest">Sort: Oldest</option>
+        <div><h1 className="page-title">{t.myComplaintsTitle}</h1><p className="page-sub">{list.length} {t.reportsFromAccount}</p></div>
+        <select className="btn" aria-label={t.sortComplaints} value={sort} onChange={(event) => setSort(event.target.value)} style={{ height: 36 }}>
+          <option value="newest">{t.sortNewest}</option><option value="oldest">{t.sortOldest}</option>
         </select>
       </div>
       <div className="search" style={{ marginTop: 22 }}>
-        <LuSearch /><input aria-label="Search complaints" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by ID, title or category" />
+        <LuSearch /><input aria-label={t.searchComplaintsAria} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.searchPlaceholder} />
       </div>
       <div className="tabs">
         {TABS.map((tb) => <button key={tb} className={`tab ${tab === tb ? "on" : ""}`} onClick={() => setTab(tb)}>{tb === "All" ? strings(document.documentElement.lang || "en").allStatuses : statusLabel(tb)}</button>)}
@@ -371,14 +373,14 @@ export function MyComplaints({ go, list }) {
               <span>{c.lastEvent}</span>
             </div>
             <div className="btn-row">
-              <button className="btn sm soft" onClick={() => go("detail", c.id)}>Track Progress <LuArrowRight /></button>
+              <button className="btn sm soft" onClick={() => go("detail", c.id)}>{t.trackProgress} <LuArrowRight /></button>
               {c.overdue && <button className={`btn sm ${grievanceComplaint?.id === c.id ? "action-active" : ""}`}
-                onClick={() => setGrievanceComplaint(c)}><LuFlag /> Grievance options</button>}
+                onClick={() => setGrievanceComplaint(c)}><LuFlag /> {t.grievanceOptions}</button>}
             </div>
           </div>
         </div>
       ))}
-      {shown.length === 0 && <div className="card notfound">No complaints match your search and filter.</div>}
+      {shown.length === 0 && <div className="card notfound">{t.noMatchSearch}</div>}
       {grievanceComplaint && (
         <GrievanceDialog complaint={grievanceComplaint} onClose={() => setGrievanceComplaint(null)} />
       )}
@@ -409,9 +411,9 @@ export function Detail({ id, go, complaints: complaintList = complaints, onRefre
   const copyId = async () => {
     try {
       await copyText(c.id);
-      setCopyStatus("Copied");
+      setCopyStatus(t.copied);
     } catch {
-      setCopyStatus("Copy failed");
+      setCopyStatus(t.copyFailed);
     }
   };
   const refresh = () => {
@@ -502,7 +504,7 @@ export function Detail({ id, go, complaints: complaintList = complaints, onRefre
               </button>
               <button className={`btn ${activeAction === "grievance" ? "action-active" : ""}`}
                 onClick={() => { setActiveAction("grievance"); setGrievanceOpen(true); }}>
-                <LuFlag /> Grievance options
+                <LuFlag /> {t.grievanceOptions}
               </button>
             </div>
           </div>
