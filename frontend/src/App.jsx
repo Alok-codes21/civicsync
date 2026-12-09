@@ -18,6 +18,7 @@ const staff=['official','supervisor','reviewer','intake'];
 function Workspace(){
  const [theme,toggle]=useTheme(),[lang,toggleLang]=useLanguage(), navigate=useNavigate(),location=useLocation();
  const t=strings(lang);
+ if(document.documentElement.lang!==lang)document.documentElement.lang=lang;
  useEffect(()=>{document.title=t.title;},[t]);
  const parts=location.pathname.split('/').filter(Boolean),page=parts[0]||'landing',id=parts[1]?decodeCaseId(parts[1]):undefined;
  const identity=useRef(0),refreshGeneration=useRef(0),intakePhotos=useRef([]);
