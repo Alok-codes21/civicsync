@@ -33,7 +33,17 @@ export const PriorityBadge = ({ p }) => <span className={`badge b-${slug(p)}`}>{
 export const LevelBadge = ({ l, plain }) =>
   plain ? <span style={{ fontSize: 12 }} className="muted">{l}</span> : <span className="badge b-level">{l}</span>;
 
-export function CitizenShell({ page, go, theme, toggle, children, complaints = [], drafts = [], auth, onSignOut, lang = "en" }) {
+export function LangBtn({ lang, toggle }) {
+  return (
+    <button type="button" className="lang-btn" onClick={toggle} lang={lang === "en" ? "hi" : "en"}
+      aria-label={lang === "en" ? "भाषा बदलें" : "Switch language"}>
+      <LuGlobe size={14} aria-hidden="true" />
+      <span>{lang === "en" ? "हिंदी" : "English"}</span>
+    </button>
+  );
+}
+
+export function CitizenShell({ page, go, theme, toggle, toggleLang, children, complaints = [], drafts = [], auth, onSignOut, lang = "en" }) {
   const s = strings(lang);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
@@ -87,7 +97,7 @@ export function CitizenShell({ page, go, theme, toggle, children, complaints = [
               <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={page === k || (k === "mine" && page === "detail") ? "active" : ""}>{l}</Link>
             ))}
             <span className="sp" />
-            <Link to="/operations" className="btn sm">{s.metrics}</Link><Link to="/service" className="btn sm">{s.serviceInfo}</Link><ThemeBtn theme={theme} toggle={toggle} />
+            <Link to="/operations" className="btn sm">{s.metrics}</Link><Link to="/service" className="btn sm">{s.serviceInfo}</Link><LangBtn lang={lang} toggle={toggleLang} /><ThemeBtn theme={theme} toggle={toggle} />
             <div className="notification-wrap">
               <button className="icon-btn" aria-label={s.notifications} aria-expanded={notificationsOpen}
                 aria-controls="notification-panel" onClick={toggleNotifications}>
@@ -130,7 +140,7 @@ export function CitizenShell({ page, go, theme, toggle, children, complaints = [
   );
 }
 
-export function OfficialShell({ page, go, theme, toggle, children, onSignOut, auth, lang = "en" }) {
+export function OfficialShell({ page, go, theme, toggle, toggleLang, children, onSignOut, auth, lang = "en" }) {
   const s = strings(lang);
   const nav = [
     ["overview", s.overview, LuLayoutDashboard],
@@ -152,11 +162,11 @@ export function OfficialShell({ page, go, theme, toggle, children, onSignOut, au
           <b>{auth?.name || auth?.username || "Staff"}</b><small>{auth?.role}</small>
           <div className="row">
             {auth?.role==='intake'&&<Link to="/report" className="btn">{s.assistedIntake}</Link>}<button className="so" onClick={onSignOut}><LuLogOut /> {s.signOut}</button>
-            <ThemeBtn theme={theme} toggle={toggle} />
+            <LangBtn lang={lang} toggle={toggleLang} /><ThemeBtn theme={theme} toggle={toggle} />
           </div>
         </div>
       </aside>
-      <nav className="official-mobile-nav" aria-label="Official dashboard"><Link to="/service" className="btn sm">{s.serviceInfo}</Link><Link to="/operations" className="btn sm">{s.complaintInsights}</Link>{auth?.role==='intake'&&<Link to="/report" className="btn sm">{s.assistedIntake}</Link>}<button className="btn sm" aria-label={s.signOut} onClick={onSignOut}>{s.signOut}</button><ThemeBtn theme={theme} toggle={toggle}/>
+      <nav className="official-mobile-nav" aria-label="Official dashboard"><Link to="/service" className="btn sm">{s.serviceInfo}</Link><Link to="/operations" className="btn sm">{s.complaintInsights}</Link>{auth?.role==='intake'&&<Link to="/report" className="btn sm">{s.assistedIntake}</Link>}<button className="btn sm" aria-label={s.signOut} onClick={onSignOut}>{s.signOut}</button><LangBtn lang={lang} toggle={toggleLang} /><ThemeBtn theme={theme} toggle={toggle}/>
         {nav.map(([key, label, Icon]) => (
           <button key={key} className={`btn sm ${page === key ? "soft" : ""}`} onClick={() => go(key)}>
             <Icon size={15} /> {label}

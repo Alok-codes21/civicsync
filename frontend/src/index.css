@@ -40,7 +40,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; color: var(--te
 .logo-mark { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 18px; }
 .logo b { font-family: var(--serif); font-size: 18px; display: block; line-height: 1.1; }
 .logo small { font-size: 10.5px; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase; }
-.icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); display: grid; place-items: center; font-size: 16px; position: relative; }
+.icon-btn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); display: grid; place-items: center; font-size: 16px; position: relative; }
 .icon-btn.plain { border: 0; background: transparent; }
 .dot { position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); }
@@ -49,7 +49,7 @@ input, select, textarea { font-family: inherit; font-size: 14px; color: var(--te
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn.action-active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.soft { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.btn.sm { height: 32px; padding: 0 12px; font-size: 12px; background: var(--surface); }
+.btn.sm { min-height: 44px; padding: 0 14px; font-size: 12px; background: var(--surface); }
 .eyebrow { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 500; border: 1px solid; white-space: nowrap; }
 .badge.dotted::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
