@@ -42,17 +42,19 @@ The prebuilt download needs access to GitHub release assets. If a proxy, firewal
 
 ## Authentication and prototype limits
 
-Demo mode is OFF by default. Set `DEMO_MODE=true` for the sample accounts below, which use `demo123`:
+Demo mode is OFF by default. Set `DEMO_MODE=true` for the sample accounts below. No sample password is published in this repository: the accounts are seeded with the password in `DEMO_CITIZEN_PASSWORD`, and with a random password nobody knows when that variable is unset.
 
 | Username | Role |
 |---|---|
 | alok / citizen2 | citizen |
-| verma | official |
-| reviewer | independent reviewer |
-| supervisor | supervisor |
-| assisted | assisted intake desk |
+| verma | official (local demo only) |
+| reviewer | independent reviewer (local demo only) |
+| supervisor | supervisor (local demo only) |
+| assisted | assisted intake desk (local demo only) |
 
-These are public sample credentials, not secure production identities. Because this repository is public, a demo that other people can reach must set `PUBLIC_DEMO=true`: the staff accounts above are then not created at all, so nobody can sign in as municipal staff with a password read from this repository. Citizen sample logins stay, and they carry no authority. Staff accounts on a real deployment are provisioned by an operator with `scripts/provision-user.cjs`, never by self-service. Use `DEMO_MODE=false` to stop creating demo accounts/routes. This does NOT delete previously created demo accounts. Operator-only local provisioning is available through `scripts/provision-user.cjs`; real staff authority verification, password rotation/reset, secure hosting, backups, quotas and encryption are pending. A retention sweep deletes evidence and redacts title, description, landmark, coordinates, ward and latestUpdate on old resolved records after 90 days, and pseudonymizes the complaint author; it keeps accountability fields (category, priority, status history, officer) and does not purge old audit entries or backups. Do not put actual citizen evidence into a publicly reachable demo instance.
+A deployment that other people can reach sets `PUBLIC_DEMO=true`, and a Render service is closed automatically because the platform sets `RENDER=true`: the staff accounts above are then not created at all, so no published or configured password can reach municipal authority. Citizen sample logins carry no authority. Staff accounts on a real deployment are provisioned by an operator with `scripts/provision-user.cjs`, never by self-service.
+
+ Because this repository is public, a demo that other people can reach must set `PUBLIC_DEMO=true`: the staff accounts above are then not created at all, so nobody can sign in as municipal staff with a password read from this repository. Citizen sample logins stay, and they carry no authority. Staff accounts on a real deployment are provisioned by an operator with `scripts/provision-user.cjs`, never by self-service. Use `DEMO_MODE=false` to stop creating demo accounts/routes. This does NOT delete previously created demo accounts. Operator-only local provisioning is available through `scripts/provision-user.cjs`; real staff authority verification, password rotation/reset, secure hosting, backups, quotas and encryption are pending. A retention sweep deletes evidence and redacts title, description, landmark, coordinates, ward and latestUpdate on old resolved records after 90 days, and pseudonymizes the complaint author; it keeps accountability fields (category, priority, status history, officer) and does not purge old audit entries or backups. Do not put actual citizen evidence into a publicly reachable demo instance.
 
 Citizen self-signup is available with `POST /api/signup`, including when demo mode is off. Body: `{name, username, password, phone?}`. Name is trimmed (1-100 characters); username is trimmed/lowercased (3-60 letters, digits, `_` or `-`); password is 12-128 characters and hashed with asynchronous scrypt. Optional phone uses the same Indian mobile format check as `/api/me/phone` and stays unverified, with no OTP/SMS. New users are always citizens; attempts to request staff roles are rejected. Staff accounts still need operator provisioning or local demo seeds.
 

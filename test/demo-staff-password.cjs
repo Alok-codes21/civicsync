@@ -38,7 +38,7 @@ const server = app.listen(0, async () => {
 
 function probe(env) {
   const child = spawnSync(process.execPath, ['-e', script], {
-    env: { ...process.env, DEMO_MODE: 'true', ...env },
+    env: { ...process.env, DEMO_MODE: 'true', DEMO_CITIZEN_PASSWORD: 'demo123', ...env },
     encoding: 'utf8',
     timeout: 60000,
   })

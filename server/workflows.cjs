@@ -57,7 +57,12 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
     const staff = users.filter(([, , r]) => r !== 'citizen')
     const seeded = publicDemo ? users.filter(([, , r]) => r === 'citizen') : users
     if (publicDemo && staff.length) console.warn('PUBLIC_DEMO: staff sample accounts are not created; provision real staff accounts with scripts/provision-user.cjs')
-    for (const [u,n,r] of seeded) if (!db.prepare('SELECT 1 FROM users WHERE username=?').get(u)) db.prepare('INSERT INTO users(username,passhash,name,role) VALUES (?,?,?,?)').run(u,hashPassword('demo123'),n,r)
+    // The sample password is not published either: a deployment seeds these accounts only
+    // with a password the operator sets in the environment, and otherwise with a random one
+    // nobody knows. Local demos and the test suite pass DEMO_CITIZEN_PASSWORD explicitly.
+    const citizenPassword = String(process.env.DEMO_CITIZEN_PASSWORD || '')
+    const usableCitizenPassword = citizenPassword.length >= 6 ? citizenPassword : crypto.randomBytes(18).toString('hex')
+    for (const [u,n,r] of seeded) if (!db.prepare('SELECT 1 FROM users WHERE username=?').get(u)) db.prepare('INSERT INTO users(username,passhash,name,role) VALUES (?,?,?,?)').run(u,hashPassword(usableCitizenPassword),n,r)
     if (process.env.DEMO_GHAZIABAD_ROUTES === 'true') for (const r of reference.demoRoutes()) db.prepare('INSERT OR IGNORE INTO routes VALUES (?,?,?,?,?,0)').run(r.ward,r.category,r.dept,r.officer,r.supervisor)
     if (process.env.DEMO_ROUTES === 'true') for (const ward of DEMO_WARDS) for (const [category,dept] of Object.entries(DEPARTMENTS)) db.prepare('INSERT OR IGNORE INTO routes VALUES (?,?,?,?,?,0)').run(ward,category,dept,'verma','supervisor')
   }

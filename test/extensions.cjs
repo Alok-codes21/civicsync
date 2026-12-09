@@ -1,3 +1,4 @@
+process.env.DEMO_CITIZEN_PASSWORD = process.env.DEMO_CITIZEN_PASSWORD || 'demo123' // sample logins are not published; tests opt in
 process.env.AI_DETECTOR='off' // tests are deterministic whether or not weights are installed
 const {test,after}=require('node:test'),assert=require('node:assert/strict'),sharp=require('sharp'),{spawnSync}=require('node:child_process')
 process.env.DEMO_MODE='true';process.env.DB_PATH=':memory:';delete process.env.DEMO_ROUTES

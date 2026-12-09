@@ -1,3 +1,4 @@
+process.env.DEMO_CITIZEN_PASSWORD = process.env.DEMO_CITIZEN_PASSWORD || 'demo123' // sample logins are not published; tests opt in
 const {test,after}=require('node:test')
 const assert=require('node:assert/strict')
 process.env.DEMO_MODE='true';process.env.DB_PATH=':memory:';process.env.DEMO_GHAZIABAD_ROUTES='true';delete process.env.DEMO_ROUTES

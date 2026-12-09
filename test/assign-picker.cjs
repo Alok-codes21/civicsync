@@ -1,3 +1,4 @@
+process.env.DEMO_CITIZEN_PASSWORD = process.env.DEMO_CITIZEN_PASSWORD || 'demo123' // sample logins are not published; tests opt in
 process.env.AI_DETECTOR='off'
 const { test, after }=require('node:test')
 const assert=require('node:assert/strict')

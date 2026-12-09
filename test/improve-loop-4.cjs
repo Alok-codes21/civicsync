@@ -1,3 +1,4 @@
+process.env.DEMO_CITIZEN_PASSWORD = process.env.DEMO_CITIZEN_PASSWORD || 'demo123' // sample logins are not published; tests opt in
 process.env.DEMO_MODE='true';process.env.DB_PATH=':memory:';process.env.DEMO_ROUTES='true';process.env.AI_DETECTOR='off';process.env.CORS_ORIGINS=' http://a.test , http://b.test/ '
 const {test,after}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http')
 const {app,db,stop}=require('../server/index.cjs'),server=app.listen(0),port=server.address().port,base='http://127.0.0.1:'+port,tokens={}
