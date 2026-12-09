@@ -120,92 +120,112 @@ function LandingAccess({ auth, onAuth, onSignOut, onSession, go, notice }) {
     );
   }
 
-  const heading = otpOpen
-    ? (mode === "signup" ? "Create your account" : "Sign in with a code")
-    : "Sign in to continue";
+  const providerRow = googleOn && (
+    <div className="access-providers">
+      <button type="button" className="btn provider" onClick={() => { window.location.href = googleStartUrl(window.location.href.split("#")[0]); }}>
+        <LuGlobe /> Google
+      </button>
+    </div>
+  );
+  const divider = <div className="access-divider"><span>Or</span></div>;
 
-  return (
-    <aside className="landing-access">
-      <span className="access-kicker"><LuShieldCheck /> CivicSync access</span>
-      <h2>{heading}</h2>
-      <p className="access-intro">Choose your portal. Public dashboard reports can also be viewed without signing in.</p>
-      {!otpOpen && (
-        <div className="access-tabs" role="group" aria-label="Account action">
-          <button type="button" className={mode === "signin" ? "selected" : ""} onClick={() => switchMode("signin")}>Sign in</button>
-          <button type="button" className={mode === "signup" ? "selected" : ""} onClick={() => switchMode("signup")}>Sign up</button>
-        </div>
-      )}
-      {otpOpen ? (
+  if (mode === "signup") {
+    return (
+      <aside className="landing-access">
+        <span className="access-kicker"><LuShieldCheck /> CivicSync access</span>
+        {providerRow}
+        {divider}
+        <h2>Sign up with email</h2>
+        <p className="access-switch">Already have an account? <button type="button" className="linklike" onClick={() => switchMode("signin")}>Sign in</button></p>
         <div className="access-form">
-          <p className="muted">
-            {mode === "signup"
-              ? "Enter your name and email. We send a 6-digit code to that address, and your account is created when you enter the code."
-              : "Enter the email on your account and we send a 6-digit code to it."}
-          </p>
-          {mode === "signup" && (
-            <>
-              <label htmlFor="access-otp-name">Name</label>
-              <input id="access-otp-name" value={otpName} onChange={(event) => setOtpName(event.target.value)} placeholder="Your name" />
-            </>
-          )}
-          <label htmlFor="access-otp-email">Email</label>
-          <input id="access-otp-email" type="email" autoComplete="email" value={otpEmail} onChange={(event) => setOtpEmail(event.target.value)} placeholder="you@example.com" />
           {otpStage === "code" ? (
             <>
+              <p className="muted">We sent a 6-digit code to <b>{otpEmail.trim()}</b>. Enter it to create your account.</p>
               <label htmlFor="access-otp-code">6-digit code</label>
               <input id="access-otp-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otpCode} onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
               <button type="button" disabled={otpBusy || otpCode.length !== 6} className="btn primary access-submit" onClick={verifyCode}>
-                {otpBusy ? "Checking code..." : (mode === "signup" ? "Create my account" : "Sign in")}
+                {otpBusy ? "Checking code..." : "Create my account"}
               </button>
               <button type="button" disabled={otpBusy} className="access-signout" onClick={requestCode}>Send a new code</button>
             </>
           ) : (
-            <button type="button" disabled={otpBusy} className="btn primary access-submit" onClick={requestCode}>
-              {otpBusy ? "Sending code..." : "Email me a code"}
-            </button>
+            <>
+              <label htmlFor="access-otp-name">Name</label>
+              <input id="access-otp-name" autoComplete="name" value={otpName} onChange={(event) => setOtpName(event.target.value)} placeholder="Your name" />
+              <label htmlFor="access-otp-email">Email</label>
+              <input id="access-otp-email" type="email" autoComplete="email" value={otpEmail} onChange={(event) => setOtpEmail(event.target.value)} placeholder="you@example.com" />
+              <button type="button" disabled={otpBusy} className="btn primary access-submit" onClick={requestCode}>
+                {otpBusy ? "Sending code..." : "Continue"}
+              </button>
+            </>
           )}
-          {otpNotice && <small>{otpNotice}</small>}
           {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
-          <button type="button" className="access-signout" onClick={mode === "signup" ? () => switchMode("signin") : closeOtp}>
-            {mode === "signup" ? "Already have an account? Sign in" : "Use a password instead"}
-          </button>
+          <small>We email a 6-digit code and create the account when you enter it. No password to remember.</small>
+        </div>
+        <small className="access-disclaimer">Only citizens create accounts here; staff accounts are made by an administrator.</small>
+      </aside>
+    );
+  }
+
+  const emailCodeStage = otpOn && otpStage !== "none";
+  return (
+    <aside className="landing-access">
+      <span className="access-kicker"><LuShieldCheck /> CivicSync access</span>
+      {providerRow}
+      {divider}
+      <h2>{emailCodeStage ? "Sign in with email" : "Sign in"}</h2>
+      <p className="access-switch">New to CivicSync? <button type="button" className="linklike" onClick={() => switchMode("signup")}>Sign up</button></p>
+      {emailCodeStage ? (
+        <div className="access-form">
+          {otpStage === "code" ? (
+            <>
+              <p className="muted">We sent a 6-digit code to <b>{otpEmail.trim()}</b>.</p>
+              <label htmlFor="access-otp-code">6-digit code</label>
+              <input id="access-otp-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otpCode} onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
+              <button type="button" disabled={otpBusy || otpCode.length !== 6} className="btn primary access-submit" onClick={verifyCode}>
+                {otpBusy ? "Checking code..." : "Sign in"}
+              </button>
+              <button type="button" disabled={otpBusy} className="access-signout" onClick={requestCode}>Send a new code</button>
+            </>
+          ) : (
+            <>
+              <label htmlFor="access-otp-email">Email</label>
+              <input id="access-otp-email" type="email" autoComplete="email" value={otpEmail} onChange={(event) => setOtpEmail(event.target.value)} placeholder="you@example.com" />
+              <button type="button" disabled={otpBusy} className="btn primary access-submit" onClick={requestCode}>
+                {otpBusy ? "Sending code..." : "Continue"}
+              </button>
+            </>
+          )}
+          {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
+          <button type="button" className="access-signout" onClick={closeOtp}>Use a password instead</button>
         </div>
       ) : (
-        <>
-          {googleOn && (
-            <div>
-              <button type="button" className="btn access-submit" onClick={() => { window.location.href = googleStartUrl(window.location.href.split("#")[0]); }}>Continue with Google</button>
-              <p className="muted" style={{ textAlign: "center", margin: "12px 0 2px" }}>or</p>
-            </div>
+        <form className="access-form" onSubmit={submit}>
+          <label htmlFor="access-email">Username</label>
+          <input id="access-email" type="text" required autoComplete="username" value={email} onChange={(event) => setUsername(event.target.value)} placeholder="your_username" />
+          <label htmlFor="access-password">Password</label>
+          <input id="access-password" type="password" required maxLength={128} minLength={1} autoComplete="current-password" value={password}
+            onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
+          {staffStage === "code" && (
+            <>
+              <label htmlFor="access-staff-code">6-digit code</label>
+              <input id="access-staff-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={staffCode}
+                onChange={(event) => setStaffCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
+              <small>{staffNotice}</small>
+            </>
           )}
-          <form className="access-form" onSubmit={submit}>
-            <p className="muted">Your account determines which role you can use.</p>
-            <label htmlFor="access-email">Username</label>
-            <input id="access-email" type="text" required value={email} onChange={(event) => setUsername(event.target.value)} placeholder="your_username" />
-            <label htmlFor="access-password">Password</label>
-            <input id="access-password" type="password" required maxLength={128} minLength={1} value={password}
-              onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
-            {staffStage === "code" && (
-              <>
-                <label htmlFor="access-staff-code">6-digit code</label>
-                <input id="access-staff-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={staffCode}
-                  onChange={(event) => setStaffCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
-                <small>{staffNotice}</small>
-              </>
-            )}
-            {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
-            <button disabled={busy || (staffStage === "code" && staffCode.length !== 6)} className="btn primary access-submit" type="submit">
-              {staffStage === "code" ? "Verify code and sign in" : "Sign in"} <LuArrowRight />
-            </button>
-          </form>
+          {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
+          <button disabled={busy || (staffStage === "code" && staffCode.length !== 6)} className="btn primary access-submit" type="submit">
+            {staffStage === "code" ? "Verify code and sign in" : "Continue"} <LuArrowRight />
+          </button>
           {otpOn && (
             <button type="button" className="access-signout" onClick={() => { setError(""); setOtpNotice(""); setOtpCode(""); setOtpStage("email"); }}>
-              Continue with email
+              Sign in with an email code instead
             </button>
           )}
-        </>
+        </form>
       )}
-      <small className="access-disclaimer">CivicSync checks your sign-in details. Only citizens can create accounts; staff accounts must already exist.</small>
+      <small className="access-disclaimer">Staff accounts must already exist; they sign in with a password and a code emailed to the account address.</small>
     </aside>
   );
 }
