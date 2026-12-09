@@ -27,7 +27,7 @@ function Workspace(){
  const go=(p,id)=>{setError('');navigate('/'+(p==='landing'?'':p)+(id?'/'+encodeURIComponent(id):''));window.scrollTo(0,0);};
  useEffect(()=>{const expire=()=>{identity.current++;setUser(null);intakePhotos.current=[];setCreated(null);setPendingPhotos([]);setPrivateLoaded(false);setPublicLoaded(false);setRetryingPhotos(false);setLastUpdated(null);setList([]);setQueue({transfers:[],extensions:[]});setError('Session expired. Sign in again.');};window.addEventListener('civicsync:session-expired',expire);return()=>window.removeEventListener('civicsync:session-expired',expire);},[]);
  useEffect(()=>{api('/me').then(d=>setUser(d.user)).catch(e=>{if(e.status!==401)setError('Service unavailable. '+e.message);}).finally(()=>setReady(true));},[]);
- const adoptSession=(d)=>{identity.current++;intakePhotos.current=[];setCreated(null);setPendingPhotos([]);setPrivateLoaded(false);setPublicLoaded(false);setRetryingPhotos(false);setLastUpdated(null);setList([]);setQueue({transfers:[],extensions:[]});setToken(d.token);setUser(d.user);go(staff.includes(d.user.role)?'overview':'mine');};
+ const adoptSession=(d)=>{identity.current++;intakePhotos.current=[];setCreated(null);setPendingPhotos([]);setPrivateLoaded(false);setPublicLoaded(false);setRetryingPhotos(false);setLastUpdated(null);setList([]);setQueue({transfers:[],extensions:[]});setToken(d.token);setUser(d.user);const back=returnTo.current;returnTo.current=null;go(staff.includes(d.user.role)?'overview':(back||'mine'));};
  useEffect(()=>{
   const raw=window.location.hash||'',ok=/^#code=([0-9a-f]{48})$/.exec(raw),bad=/^#error=(.+)$/.exec(raw);
   if(!ok&&!bad)return;
@@ -50,7 +50,7 @@ function Workspace(){
  if(!ready)return <div className="card form-card" role="status">{t.checkingSession}</div>;
  if(page==='landing')return <Landing go={go} theme={theme} toggle={toggle} lang={lang} toggleLang={toggleLang} auth={user?{...user,role:user.role==='citizen'?'public':user.role}:null} onAuth={signIn} onSignOut={signOut} onSession={adoptSession} notice={error}/>;
  const protectedPages=['report','mine','overview','assigned','escalation','drafts'];
- if(protectedPages.includes(page)&&!user){if(['report','mine','drafts'].includes(page))returnTo.current=page;return <Landing go={go} theme={theme} toggle={toggle} lang={lang} toggleLang={toggleLang} onAuth={signIn} onSession={adoptSession} next={page} notice={t.signInToWorkspace}/>;}
+ if(protectedPages.includes(page)&&!user){const backPage=['report','mine','drafts'].includes(page)?page:null;if(backPage)returnTo.current=backPage;return <Landing go={go} theme={theme} toggle={toggle} lang={lang} toggleLang={toggleLang} onAuth={signIn} onSession={adoptSession} next={page} notice={backPage?'':t.signInToWorkspace}/>;}
  const isStaff=staff.includes(user?.role);
  if((['overview','assigned','escalation'].includes(page)&&!isStaff)||(page==='report'&&!['citizen','intake'].includes(user?.role)))return <div className="card form-card"><h1>{t.accessRestricted}</h1><p>{t.noRole}</p><button className="btn" onClick={()=>go('landing')}>{t.home}</button></div>;
  const shell={page,go,theme,toggle,lang,toggleLang,onSignOut:signOut,auth:user?{...user,role:user.role==='citizen'?'public':user.role}:null,complaints:list,drafts:[]};const Shell=isStaff?OfficialShell:CitizenShell;
