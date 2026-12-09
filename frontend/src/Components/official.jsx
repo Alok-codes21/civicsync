@@ -3,16 +3,16 @@ import {dueToday} from '../dates.js';
 import { complaints } from "./data";
 import { PriorityBadge, StatusBadge } from "./ui";
 
-export function Overview({ go, complaints: complaintList = complaints }) {
+export function Overview({ go, complaints: complaintList = complaints, t }) {
   const topCards = [
-    { label: "Open complaints", value: complaintList.filter((c) => c.status !== "Resolved").length },
-    { label: "Due today", value: complaintList.filter((c) => dueToday(c,new Date().getTime())).length },
-    { label: "Escalated", value: complaintList.filter((c) => c.status === "Escalated").length },
-    { label: "Resolved", value: complaintList.filter((c) => c.status === "Resolved").length },
+    { label: t?.openComplaintsCard || "Open complaints", value: complaintList.filter((c) => c.status !== "Resolved").length },
+    { label: t?.dueToday || "Due today", value: complaintList.filter((c) => dueToday(c,new Date().getTime())).length },
+    { label: t?.escalatedCard || "Escalated", value: complaintList.filter((c) => c.status === "Escalated").length },
+    { label: t?.resolvedCard || "Resolved", value: complaintList.filter((c) => c.status === "Resolved").length },
   ];
   return (
     <div>
-      <h1 className="page-title">Overview</h1>
+      <h1 className="page-title">{t?.overview || "Overview"}</h1>
       <div className="stats-grid">
         {topCards.map((card) => (
           <div className="card form-card" key={card.label}>
@@ -22,7 +22,7 @@ export function Overview({ go, complaints: complaintList = complaints }) {
         ))}
       </div>
       <div className="card form-card" style={{ marginTop: 20 }}>
-        <div className="eyebrow-sm">CURRENT LOADED QUEUE</div>
+        <div className="eyebrow-sm">{t?.currentQueue || "CURRENT LOADED QUEUE"}</div>
         {complaintList.slice(0, 5).map((c) => (
           <div key={c.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: "1px solid var(--line)" }}>
             <div>
@@ -36,7 +36,7 @@ export function Overview({ go, complaints: complaintList = complaints }) {
           </div>
         ))}
       </div>
-      <button className="btn primary" style={{ marginTop: 18 }} onClick={() => go("assigned")}>Review all assigned complaints</button>
+      <button className="btn primary" style={{ marginTop: 18 }} onClick={() => go("assigned")}>{t?.reviewAll || "Review all assigned complaints"}</button>
     </div>
   );
 }
