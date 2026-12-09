@@ -1,11 +1,32 @@
 import DemoNotice from "./demo-notice";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api, googleStartUrl } from "../api";
 import { LuMapPin, LuTimer, LuShieldCheck, LuUser, LuBuilding2, LuGlobe, LuArrowRight, LuLogOut } from "react-icons/lu";
 import { Logo, ThemeBtn } from "./ui";
 
-function LandingAccess({ auth, onAuth, onSignOut, go, notice }) {
+function LandingAccess({ auth, onAuth, onSignOut, onSession, go, notice }) {
   
   const [mode, setMode] = useState("signin");
+  const [providers, setProviders] = useState(null);
+  const [otpStage, setOtpStage] = useState("none");
+  const [otpEmail, setOtpEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpNotice, setOtpNotice] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+  useEffect(() => { api("/auth/providers").then(setProviders).catch(() => setProviders(null)); }, []);
+  const requestCode = async () => {
+    setError(""); setOtpBusy(true);
+    try {
+      const d = await api("/auth/email/otp/request", { method: "POST", body: { email: otpEmail.trim() } });
+      setOtpStage("code");
+      setOtpNotice(`Code sent to ${otpEmail.trim()}. It expires in ${Math.max(1, Math.round((d.expiresInSec || 600) / 60))} minutes.`);
+    } catch (e) { setError(e.message); } finally { setOtpBusy(false); }
+  };
+  const verifyCode = async () => {
+    setError(""); setOtpBusy(true);
+    try { const d = await api("/auth/email/otp/verify", { method: "POST", body: { email: otpEmail.trim(), code: otpCode } }); onSession(d); }
+    catch (e) { setError(e.message); } finally { setOtpBusy(false); }
+  };
   const [name, setName] = useState("");
   const [email, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -74,12 +95,41 @@ function LandingAccess({ auth, onAuth, onSignOut, go, notice }) {
         {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
         <button disabled={busy} className="btn primary access-submit" type="submit">{mode === "signin" ? "Sign in" : "Create account"} <LuArrowRight /></button>
       </form>
+      {mode === "signin" && (providers?.google?.enabled || providers?.emailOtp?.enabled) && (
+        <div>
+          <p className="muted" style={{ textAlign: "center", margin: "14px 0 2px" }}>or</p>
+          {providers?.google?.enabled && (
+            <button type="button" className="btn access-submit" onClick={() => { window.location.href = googleStartUrl(window.location.href.split("#")[0]); }}>Continue with Google</button>
+          )}
+          {providers?.emailOtp?.enabled && otpStage === "none" && (
+            <button type="button" className="access-signout" onClick={() => { setOtpStage("email"); setError(""); setOtpNotice(""); }}>Email me a sign-in code</button>
+          )}
+          {providers?.emailOtp?.enabled && otpStage !== "none" && (
+            <div className="access-form">
+              <label htmlFor="access-otp-email">Email</label>
+              <input id="access-otp-email" type="email" autoComplete="email" value={otpEmail} onChange={(event) => setOtpEmail(event.target.value)} placeholder="you@example.com" />
+              {otpStage === "email" && (
+                <button type="button" disabled={otpBusy} className="btn primary access-submit" onClick={requestCode}>{otpBusy ? "Sending code..." : "Send code"}</button>
+              )}
+              {otpStage === "code" && (
+                <>
+                  <label htmlFor="access-otp-code">6-digit code</label>
+                  <input id="access-otp-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otpCode} onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" />
+                  <button type="button" disabled={otpBusy || otpCode.length !== 6} className="btn primary access-submit" onClick={verifyCode}>{otpBusy ? "Checking code..." : "Sign in with code"}</button>
+                </>
+              )}
+              {otpNotice && <small>{otpNotice}</small>}
+              <button type="button" className="access-signout" onClick={() => { setOtpStage("none"); setOtpCode(""); setOtpNotice(""); }}>Use a password instead</button>
+            </div>
+          )}
+        </div>
+      )}
       <small className="access-disclaimer">CivicSync checks your sign-in details. Only citizens can create accounts; staff accounts must already exist.</small>
     </aside>
   );
 }
 
-export default function Landing({ go, theme, toggle, auth, onAuth, onSignOut, notice }) {
+export default function Landing({ go, theme, toggle, auth, onAuth, onSignOut, onSession, notice }) {
   const cards = [
     [LuUser, "Citizen Portal", "Report an issue in seconds, track it live, and watch missed deadlines climb to higher authority.", "report"],
     [LuBuilding2, auth?.role === "public" ? "Staff dashboard (staff sign-in required)" : "Official Dashboard", auth?.role === "public" ? "You are signed in as a citizen. Sign out above and sign in with a staff account to use this dashboard." : "Assigned complaints, deadlines, internal escalations and repair review. Staff sign-in required.", auth?.role === "public" ? "landing" : "overview"],
@@ -109,7 +159,7 @@ export default function Landing({ go, theme, toggle, auth, onAuth, onSignOut, no
                 <span><LuShieldCheck /> Escalation tracking</span>
               </div>
             </div>
-            <LandingAccess notice={notice} auth={auth} onAuth={onAuth} onSignOut={onSignOut} go={go} />
+            <LandingAccess notice={notice} auth={auth} onAuth={onAuth} onSignOut={onSignOut} onSession={onSession} go={go} />
           </div>
 
           <div className="portal-grid">

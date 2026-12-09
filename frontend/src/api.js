@@ -15,3 +15,4 @@ export async function uploadEvidence(id,file,stage='before',session=null){
  const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=()=>reject(new Error('Photo could not be read'));r.readAsDataURL(file);});
  return api(`/complaints/${encodeURIComponent(id)}/evidence`,{method:'POST',body:{base64,mime:file.type,stage,captureMethod:session?'live_camera':'web_upload',deviceIntegrity:'unavailable',provenanceStatus:'unsupported',...(session?{sessionId:session.sessionId,nonce:session.nonce,capturedTs:Date.now()}:{})}});
 }
+export function googleStartUrl(returnTo){return `${BASE}/api/auth/google/start?return_to=${encodeURIComponent(returnTo)}`;}
