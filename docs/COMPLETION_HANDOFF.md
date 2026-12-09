@@ -10,9 +10,11 @@ Four ward-numbered Assistant Engineers cover 100 unique wards. Four ward-numbere
 
 The zone page repeats 31 ward numbers across zones and has an out-of-range "880" row. Multiple zone candidates are retained; 880 is excluded, not changed to a guessed number. A/ए ward suffix meaning and alignment with the older SBM polygons remain unverified. The source has no effective date. Review before configuring local staff accounts/routes. No seed writes into users/routes. The hint endpoint requires reviewer/supervisor access and never assigns or contacts anyone.
 
-## SMS / OTP
+## SMS / OTP and sign-in
 
-Removed at the owner's request. The phone number is saved unverified (see README, "Phone number"). No SMS is sent anywhere.
+Phone/SMS OTP was removed at the owner's request. The phone number is saved unverified (see README, "Phone number"). No SMS is sent anywhere.
+
+Email one-time codes and Google sign-in were added later and are off until configured (`docs/AUTH_SETUP.md`). Both can only create citizen accounts; staff keep username + password. Sessions are unchanged: 12-hour bearer tokens stored as SHA-256 hashes. Still absent: password reset, account recovery, email change, staff MFA, and any link between a Google identity and a phone number.
 
 ## Real-image evaluation
 
