@@ -58,6 +58,15 @@ Citizen self-signup is available with `POST /api/signup`, including when demo mo
 
 Success is 201 with `{token, user: {username, name, role: "citizen"}}`, automatically signed in with the same 12-hour session policy as login. Phone supplied: `phoneSaved:true, phoneVerified:false` (the number itself is not echoed). Invalid fields return 400, duplicate usernames return 409, and attempt number six from one IP within 10 minutes returns 429 with `Retry-After`. Every attempt counts, including failures and successes. Signup rate limiting is in-memory, bounded to 1000 IPs, resets on restart and is not a production abuse-control service. Do not trust client-supplied forwarding headers; deploying behind a proxy needs deliberate proxy/rate-limit configuration. No phone-based login, account recovery or identity verification is provided.
 
+### Google sign-in and email one-time codes
+
+Two more ways to sign in are built and **off until configured**; `GET /api/auth/providers` tells the frontend which ones this deployment can offer. Setup steps and the exact credentials to obtain are in `docs/AUTH_SETUP.md`.
+
+- **Google** (`GET /api/auth/google/start`, `GET /api/auth/google/callback`, `POST /api/auth/google/exchange`): OpenID Connect authorization-code flow with PKCE and a single-use state. The ID token is verified against Google's published RS256 keys plus issuer, audience, expiry, nonce and `email_verified`. The callback never puts a session token in a URL: it issues a two-minute single-use code that the frontend swaps at `/api/auth/google/exchange`. `return_to` must match an origin listed in `AUTH_REDIRECT_ORIGINS`.
+- **Email code** (`POST /api/auth/email/otp/request`, `POST /api/auth/email/otp/verify`): a 6-digit code, stored only as HMAC-SHA256 keyed by `OTP_SECRET`, valid `OTP_TTL_MINUTES` (default 10), `OTP_MAX_ATTEMPTS` wrong guesses (default 5), deleted on first use. Sends via the Brevo HTTPS API (`EMAIL_PROVIDER=brevo`, works on Render's free plan, whose SMTP ports are blocked) or plain SMTP with STARTTLS (`EMAIL_PROVIDER=smtp`). With no provider configured the endpoint answers 503 and sends nothing.
+
+**Authorization boundary:** both flows can only ever create a `citizen` account. An email that belongs to a staff account is refused, never linked, so controlling a mailbox or a Google account cannot buy staff authority. Codes and sessions follow the existing rules: bearer tokens are stored as SHA-256 hashes and expire after 12 hours. Request and verify limits are in-memory and bounded like the login limiter: prototype grade, and they reset on restart. There is no password reset, no account recovery, no email-change endpoint and no staff MFA yet; a citizen who signs in with Google and later with an email code gets one account only when the same address was verified both times.
+
 Existing login endpoints and 12-hour tokens remain. Login validates username/password type and length before hashing and verifies with asynchronous scrypt so bursts of attempts do not block the event loop; failed-attempt rate limiting is in-memory and bounded (prototype-grade, resets on restart). Bearer tokens are stored only as SHA-256 hashes, so a database copy cannot be replayed as a live session. Filing now REQUIRES a bearer token. The public acknowledgement lookup remains but returns ONLY status/category/priority/deadline/department/escalation and workflow-stage summaries. It omits names, exact location, title, description, landmark, notes, raw audit payloads and evidence. Owners, assigned officers, reviewers and supervisors receive authorized detail. Reviewers/supervisors are deliberately broad roles in this prototype.
 
 ## Core APIs
@@ -67,6 +76,10 @@ Existing login endpoints and 12-hour tokens remain. Login validates username/pas
 | GET | /api/health, /api/capabilities | liveness; honest unavailable integrations |
 | POST | /api/signup | citizen-only registration and automatic token session |
 | POST | /api/login, /api/logout | token session |
+| GET | /api/auth/providers | which sign-in methods this deployment has configured |
+| GET | /api/auth/google/start, /api/auth/google/callback | Google sign-in (503 until configured) |
+| POST | /api/auth/google/exchange | swap the one-time login code for a session |
+| POST | /api/auth/email/otp/request, /api/auth/email/otp/verify | email one-time-code sign-in (503 until configured) |
 | GET | /api/me | current user |
 | GET | /api/complaints | public redacted list; `mine=true` requires login; limit 1-100 (default 25), offset, status, q (id/category only) |
 | GET | /api/complaints/:id | redacted public tracking or authorized full detail |
@@ -173,7 +186,7 @@ Phone number: citizens may give an Indian mobile number when filing (`phone`, op
 
 ### Phone number (saved, unverified)
 
-Phone-only signup/login, recovery and number ownership checks are not implemented. The earlier OTP/Twilio code was removed.
+Phone/SMS OTP was removed at the owner's request and is still absent: no SMS is sent and the phone number stays unverified. Sign-in codes go to **email** only, and there is no account recovery or number ownership check.
 
 ## Latest free/local completion pass
 

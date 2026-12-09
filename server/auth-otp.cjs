@@ -1,0 +1,169 @@
+/* Email one-time-code sign-in.
+
+   A citizen enters an email, receives a 6-digit code, and enters it back. A code
+   proves control of that mailbox: that is the whole identity claim, and it can
+   only ever create a 'citizen' account. Staff accounts never receive a code, so a
+   compromised mailbox cannot turn into staff authority.
+
+   Codes are stored as HMAC-SHA256(salt + email + code) keyed by OTP_SECRET, never
+   in plaintext, expire after OTP_TTL_MINUTES (default 10), allow OTP_MAX_ATTEMPTS
+   wrong guesses (default 5) and are deleted on first success. Rate limits are
+   in-memory and bounded, like the existing login limiter: prototype grade, and
+   they reset on restart. */
+const crypto = require('crypto')
+const accounts = require('./accounts.cjs')
+
+const HOUR_MS = 60 * 60 * 1000
+const MAX_KEYS = 1000
+
+function num(value, fallback, min, max) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(Math.max(n, min), max)
+}
+function clientIp(req) { return req.ip || (req.socket && req.socket.remoteAddress) || 'unknown' }
+
+function mount({ app, db, hashToken, mailer = require('./mailer.cjs') }) {
+  accounts.ensureIdentityColumns(db)
+  db.exec(`CREATE TABLE IF NOT EXISTS email_otps(
+    email TEXT PRIMARY KEY,
+    salt TEXT NOT NULL,
+    codeHmac TEXT NOT NULL,
+    expiresTs INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    sentTs INTEGER NOT NULL
+  )`)
+  const configuredSecret = String(process.env.OTP_SECRET || '')
+  if (configuredSecret.length < 16) console.warn('Startup warning: OTP_SECRET is unset or shorter than 16 characters; sign-in codes are keyed with a random per-process secret and outstanding codes die on restart.')
+  const hmacKey = configuredSecret.length >= 16 ? configuredSecret : crypto.randomBytes(32).toString('hex')
+  const ttlMs = num(process.env.OTP_TTL_MINUTES, 10, 2, 30) * 60 * 1000
+  const maxAttempts = num(process.env.OTP_MAX_ATTEMPTS, 5, 3, 10)
+  const resendMs = num(process.env.OTP_RESEND_SECONDS, 60, 30, 600) * 1000
+  const perEmailHour = 5
+  const perIpHour = 20
+  const perIpVerifyQuarter = 30
+
+  const emailSends = new Map()
+  const ipSends = new Map()
+  const ipVerifies = new Map()
+
+  function record(map, key, now) {
+    const recent = (map.get(key) || []).filter(ts => now - ts < HOUR_MS)
+    recent.push(now)
+    if (!map.has(key) && map.size >= MAX_KEYS) map.delete(map.keys().next().value)
+    map.set(key, recent)
+  }
+  function tooMany(map, key, windowMs, max) {
+    const now = Date.now()
+    const recent = (map.get(key) || []).filter(ts => now - ts < windowMs)
+    if (recent.length < max) return 0
+    map.set(key, recent)
+    return Math.max(1, Math.ceil((recent[0] + windowMs - now) / 1000))
+  }
+  function sendCooldown(email, ip) {
+    const now = Date.now()
+    const forEmail = (emailSends.get(email) || []).filter(ts => now - ts < HOUR_MS)
+    const last = forEmail[forEmail.length - 1]
+    if (last && now - last < resendMs) return Math.max(1, Math.ceil((last + resendMs - now) / 1000))
+    if (forEmail.length >= perEmailHour) return Math.max(1, Math.ceil((forEmail[0] + HOUR_MS - now) / 1000))
+    const forIp = (ipSends.get(ip) || []).filter(ts => now - ts < HOUR_MS)
+    if (forIp.length >= perIpHour) return Math.max(1, Math.ceil((forIp[0] + HOUR_MS - now) / 1000))
+    return 0
+  }
+
+  const codeMessage = (code) => [
+    `Your CivicSync sign-in code is ${code}`,
+    '',
+    `It works once and expires in ${Math.round(ttlMs / 60000)} minutes.`,
+    'If you did not try to sign in, you can ignore this email. The code alone cannot be used without access to this mailbox.',
+    '',
+    'CivicSync - civic issue escalation (demo)',
+  ].join('\n')
+
+  async function sendCode(email) {
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0')
+    const salt = crypto.randomBytes(16).toString('hex')
+    const codeHmac = crypto.createHmac('sha256', hmacKey).update(`${email}:${salt}:${code}`).digest('hex')
+    const now = Date.now()
+    db.prepare(`INSERT INTO email_otps(email,salt,codeHmac,expiresTs,attempts,sentTs) VALUES (?,?,?,?,0,?)
+                ON CONFLICT(email) DO UPDATE SET salt=excluded.salt, codeHmac=excluded.codeHmac, expiresTs=excluded.expiresTs, attempts=0, sentTs=excluded.sentTs`)
+      .run(email, salt, codeHmac, now + ttlMs, now)
+    try {
+      await mailer.sendMail({ to: email, subject: 'Your CivicSync sign-in code', text: codeMessage(code) })
+    } catch (err) {
+      db.prepare('DELETE FROM email_otps WHERE email=?').run(email) // never leave a code the user cannot receive
+      throw err
+    }
+  }
+
+  app.post('/api/auth/email/otp/request', async (req, res) => {
+    if (!mailer.isEnabled()) return res.status(503).json({ error: 'Email sign-in is not configured on this server' })
+    const email = accounts.normalizeEmail(req.body && req.body.email)
+    if (!email) return res.status(400).json({ error: 'A valid email address is required' })
+    const ip = clientIp(req)
+    const waitSec = sendCooldown(email, ip)
+    if (waitSec) {
+      res.set('Retry-After', String(waitSec))
+      return res.status(429).json({ error: 'A code was sent recently. Please wait before asking for another.', retryAfterSec: waitSec })
+    }
+    record(emailSends, email, Date.now())
+    record(ipSends, ip, Date.now())
+    const existing = db.prepare('SELECT role FROM users WHERE email=?').get(email)
+    try {
+      if (!existing || existing.role === 'citizen') await sendCode(email)
+    } catch (err) {
+      console.error(`sign-in code delivery failed: ${err.message}${err.providerBody ? ` (${err.providerBody})` : ''}`)
+      return res.status(502).json({ error: 'The sign-in email could not be sent right now. Please try again shortly.' })
+    }
+    // Same answer whether or not the address has an account, so the endpoint cannot
+    // be used to enumerate registered citizens.
+    res.status(202).json({ sent: true, expiresInSec: Math.round(ttlMs / 1000), resendAfterSec: Math.round(resendMs / 1000) })
+  })
+
+  app.post('/api/auth/email/otp/verify', (req, res) => {
+    const email = accounts.normalizeEmail(req.body && req.body.email)
+    const code = typeof (req.body && req.body.code) === 'string' ? req.body.code.trim() : ''
+    if (!email || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'Email and the 6-digit code are required' })
+    const waitSec = tooMany(ipVerifies, clientIp(req), 15 * 60 * 1000, perIpVerifyQuarter)
+    if (waitSec) {
+      res.set('Retry-After', String(waitSec))
+      return res.status(429).json({ error: 'Too many code attempts. Please wait and try again.', retryAfterSec: waitSec })
+    }
+    record(ipVerifies, clientIp(req), Date.now())
+    const invalid = () => res.status(401).json({ error: 'That code is not valid. Request a new code.' })
+    const row = db.prepare('SELECT * FROM email_otps WHERE email=?').get(email)
+    if (!row) return invalid()
+    if (Date.now() > row.expiresTs || row.attempts >= maxAttempts) {
+      db.prepare('DELETE FROM email_otps WHERE email=?').run(email)
+      return invalid()
+    }
+    const expected = crypto.createHmac('sha256', hmacKey).update(`${email}:${row.salt}:${code}`).digest()
+    const stored = Buffer.from(row.codeHmac, 'hex')
+    const match = stored.length === expected.length && crypto.timingSafeEqual(stored, expected)
+    if (!match) {
+      const attempts = row.attempts + 1
+      if (attempts >= maxAttempts) db.prepare('DELETE FROM email_otps WHERE email=?').run(email)
+      else db.prepare('UPDATE email_otps SET attempts=? WHERE email=?').run(attempts, email)
+      return invalid()
+    }
+    db.prepare('DELETE FROM email_otps WHERE email=?').run(email) // single use
+    let user = db.prepare('SELECT * FROM users WHERE email=?').get(email)
+    if (user && user.role !== 'citizen') return invalid() // generic: staff accounts are not disclosed
+    if (!user) {
+      try {
+        user = accounts.createCitizen(db, { email, name: req.body && req.body.name })
+      } catch (err) {
+        if (err.code !== 'SQLITE_CONSTRAINT_UNIQUE' && err.code !== 'SQLITE_CONSTRAINT_PRIMARYKEY') throw err
+        user = db.prepare('SELECT * FROM users WHERE email=?').get(email)
+        if (!user) throw err
+      }
+    } else {
+      db.prepare('UPDATE users SET email_verified=1 WHERE username=?').run(user.username)
+    }
+    res.json({ token: accounts.issueSession(db, hashToken, user.username), user: accounts.publicUser(user) })
+  })
+
+  return { emailSends, ipSends, ipVerifies, ttlMs, maxAttempts, resendMs }
+}
+
+module.exports = { mount }

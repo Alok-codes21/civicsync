@@ -110,7 +110,11 @@ const { sweep, retention } = workflows
 require('./detector.cjs').load()
 // Each maintenance step is isolated: one failing step is logged and retried next tick, and never kills the timer or the process.
 function runMaintenance(log = console.error) {
-  const steps = [['sweep', () => sweep()], ['retention', () => retention()], ['token cleanup', () => db.prepare('DELETE FROM tokens WHERE createdTs < ?').run(Date.now() - 12 * 60 * 60 * 1000)]]
+  const steps = [['sweep', () => sweep()], ['retention', () => retention()], ['token cleanup', () => db.prepare('DELETE FROM tokens WHERE createdTs < ?').run(Date.now() - 12 * 60 * 60 * 1000)],
+    ['auth cleanup', () => { const now = Date.now()
+      db.prepare('DELETE FROM email_otps WHERE expiresTs < ?').run(now)
+      db.prepare('DELETE FROM oauth_states WHERE createdTs < ?').run(now - 15 * 60 * 1000)
+      db.prepare('DELETE FROM login_codes WHERE createdTs < ?').run(now - 5 * 60 * 1000) }]]
   for (const [label, fn] of steps) { try { fn() } catch (e) { log('maintenance step failed: ' + label + ': ' + (e && e.message)) } }
 }
 const sweepTimer = setInterval(runMaintenance, 60000)
@@ -134,13 +138,13 @@ function authUser(req) {
   const h = req.headers.authorization || ''
   const tok = h.startsWith('Bearer ') ? h.slice(7) : null
   if (!tok) return null
-  const row = db.prepare('SELECT t.createdTs, u.username,u.name,u.role FROM tokens t JOIN users u ON u.username=t.username WHERE t.token=?').get(hashToken(tok))
+  const row = db.prepare('SELECT t.createdTs, u.username,u.name,u.role,u.email FROM tokens t JOIN users u ON u.username=t.username WHERE t.token=?').get(hashToken(tok))
   if (!row) return null
   if (Date.now() - row.createdTs > TOKEN_TTL_MS) {
     db.prepare('DELETE FROM tokens WHERE token=?').run(hashToken(tok))
     return null // expired token -> 401 downstream
   }
-  return { username: row.username, name: row.name, role: row.role }
+  return { username: row.username, name: row.name, role: row.role, email: row.email || null }
 }
 
 app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }))
@@ -163,6 +167,21 @@ function recordFailure(key, now) {
 }
 
 const signupAttempts = require('./signup.cjs').mount({ app, db, scryptAsync, hashToken })
+
+/* Google sign-in and email one-time-code sign-in. Both may only create citizen
+   accounts; staff roles keep username + password (see server/accounts.cjs). */
+const mailer = require('./mailer.cjs')
+const accounts = require('./accounts.cjs')
+const otpAuth = require('./auth-otp.cjs').mount({ app, db, hashToken, mailer })
+const googleAuth = require('./auth-google.cjs').mount({ app, db, hashToken })
+
+// Tells the frontend which sign-in methods this deployment can actually offer.
+app.get('/api/auth/providers', (req, res) => res.json({
+  password: true,
+  google: { enabled: googleAuth.isConfigured(), clientId: googleAuth.isConfigured() ? String(process.env.GOOGLE_CLIENT_ID || '') : null },
+  emailOtp: { enabled: mailer.isEnabled(), delivery: mailer.settings().provider },
+  sessionHours: 12,
+}))
 
 app.post('/api/login', async (req, res) => {
   const { username, password } = req.body || {}
@@ -208,4 +227,4 @@ app.use((err, req, res, next) => {
 })
 app.use((req, res) => res.status(404).json({ error:'Not found - this server is API-only' }))
 if (require.main === module) app.listen(PORT, process.env.HOST || '127.0.0.1', () => { sweep(); retention(); console.log(`CivicSync backend on http://127.0.0.1:${PORT}`) })
-module.exports = { app, db, sweep, retention, _runMaintenance: runMaintenance, _loginFailures: loginFailures, _signupAttempts: signupAttempts, stop: () => { clearInterval(sweepTimer); db.close() } }
+module.exports = { app, db, sweep, retention, _runMaintenance: runMaintenance, _loginFailures: loginFailures, _signupAttempts: signupAttempts, _otpAuth: otpAuth, _googleAuth: googleAuth, _mailer: mailer, _accounts: accounts, stop: () => { clearInterval(sweepTimer); db.close() } }
