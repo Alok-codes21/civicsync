@@ -38,6 +38,10 @@ export function priorityLabel(value) {
   const t = uiStrings();
   return (value && t.priority && t.priority[PRIORITY_KEYS[value]]) || value;
 }
+export function categoryLabel(value) {
+  const t = uiStrings();
+  return (value && t.category && t.category[value]) || value;
+}
 export const StatusBadge = ({ s }) => <span className={`badge dotted b-${slug(s)}`}>{statusLabel(s)}</span>;
 export const PriorityBadge = ({ p }) => <span className={`badge b-${slug(p)}`}>{priorityLabel(p)}</span>;
 export const LevelBadge = ({ l, plain }) =>

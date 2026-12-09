@@ -5,7 +5,7 @@ import {
   LuDownload, LuBuilding2, LuUser,
 } from "react-icons/lu";
 import { complaints, categories } from "./data";
-import { StatusBadge, PriorityBadge, LevelBadge, statusLabel } from "./ui";
+import { StatusBadge, PriorityBadge, LevelBadge, statusLabel, categoryLabel } from "./ui";
 import { strings } from "../strings.js";
 
 const Back = ({ onClick }) => {
@@ -156,7 +156,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
             <div className="field"><label htmlFor="report-category">{t.categoryLabel}</label>
               <select id="report-category" required value={f.category} onChange={set("category")}>
                 <option value="">{t.selectCategory}</option>
-                {categories.map((c) => <option key={c}>{c}</option>)}
+                {categories.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
               </select></div>
             <div className="field" style={{ marginBottom: 0 }}><label htmlFor="report-desc">{t.descriptionLabel}</label>
               <textarea id="report-desc" maxLength={4000} required value={f.desc} onChange={set("desc")} placeholder={t.descPlaceholder} /></div>
@@ -307,7 +307,7 @@ export function Success({ c, go }) {
           <StatusBadge s={c.status} />
         </div>
         <div className="reg-line"><LuMapPin /> {c.ward}</div>
-        <div className="reg-line"><LuFileText /> {c.category}</div>
+        <div className="reg-line"><LuFileText /> {categoryLabel(c.category)}</div>
         <div className="deadline-note">
           {t.deadlineNote} <b>{c.deadline}</b> {t.deadlineNote2}
         </div>
@@ -358,7 +358,7 @@ export function MyComplaints({ go, list }) {
               <div className="id">{c.id}</div>
               <h3>{c.title}</h3>
               <p>{c.desc}</p>
-              <div className="loc"><LuMapPin size={13} /> {c.ward} - {c.category}</div>
+              <div className="loc"><LuMapPin size={13} /> {c.ward} - {categoryLabel(c.category)}</div>
             </div>
             <div className="badges-col">
               <StatusBadge s={c.status} /><PriorityBadge p={c.priority} />
@@ -618,7 +618,7 @@ export function PublicDashboard({ complaints: complaintList, go, role, t }) {
             </div>
             <p>{complaint.desc || complaint.category}</p>
             <div className="public-complaint-footer">
-              <span>{t.privateLocationHidden} · {complaint.category}</span>
+              <span>{t.privateLocationHidden} · {categoryLabel(complaint.category)}</span>
               <button className="btn sm" onClick={() => go("detail", complaint.id)}>{t.viewReport}</button>
             </div>
           </article>
