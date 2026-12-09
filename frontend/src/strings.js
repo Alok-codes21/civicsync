@@ -3,6 +3,10 @@
 export const STRINGS = {
   en: {
     stageReported: "Reported",
+    role: { citizen: "Citizen", public: "Public", official: "Official", supervisor: "Supervisor", reviewer: "Reviewer", intake: "Assisted desk" },
+    dept: { "Jurisdiction review": "Jurisdiction review", "Road Department": "Road Department", "Jal Nigam": "Jal Nigam", "Nagar Nigam - Drainage": "Nagar Nigam - Drainage", "Sanitation Department": "Sanitation Department", "Electricity Board": "Electricity Board", "Parks Department": "Parks Department", "Ward Office": "Ward Office" },
+    state: { pending: "Pending", accepted: "Accepted", approve: "Approve", deny: "Deny" },
+
     stageStripLabel: "Progress",
     overdueChip: "Overdue",
     actionSaved: "Done. The case is updated.",
@@ -414,6 +418,10 @@ export const STRINGS = {
   },
   hi: {
     stageReported: "दर्ज",
+    role: { citizen: "नागरिक", public: "सार्वजनिक", official: "अधिकारी", supervisor: "सुपरवाइज़र", reviewer: "समीक्षक", intake: "सहायता डेस्क" },
+    dept: { "Jurisdiction review": "क्षेत्राधिकार समीक्षा", "Road Department": "सड़क विभाग", "Jal Nigam": "जल निगम", "Nagar Nigam - Drainage": "नगर निगम - जल निकासी", "Sanitation Department": "स्वच्छता विभाग", "Electricity Board": "विद्युत बोर्ड", "Parks Department": "उद्यान विभाग", "Ward Office": "वार्ड कार्यालय" },
+    state: { pending: "बाकी", accepted: "स्वीकार", approve: "स्वीकृत करें", deny: "अस्वीकार करें" },
+
     stageStripLabel: "प्रगति",
     overdueChip: "देय समय बीता",
     actionSaved: "हो गया। केस अपडेट हो गया।",

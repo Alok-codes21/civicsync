@@ -42,6 +42,18 @@ export function categoryLabel(value) {
   const t = uiStrings();
   return (value && t.category && t.category[value]) || value;
 }
+export function roleLabel(value) {
+  const t = uiStrings();
+  return (value && t.role && t.role[value]) || value;
+}
+export function deptLabel(value) {
+  const t = uiStrings();
+  return (value && t.dept && t.dept[value]) || value;
+}
+export function stateLabel(value) {
+  const t = uiStrings();
+  return (value && t.state && t.state[value]) || value;
+}
 export const StatusBadge = ({ s }) => <span className={`badge dotted b-${slug(s)}`}>{statusLabel(s)}</span>;
 export const PriorityBadge = ({ p }) => <span className={`badge b-${slug(p)}`}>{priorityLabel(p)}</span>;
 export const LevelBadge = ({ l, plain }) =>
