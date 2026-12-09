@@ -1,5 +1,5 @@
 import {Link} from 'react-router-dom';
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LuShieldCheck, LuMoon, LuSun, LuBell, LuLogOut, LuLayoutDashboard, LuListChecks,
   LuTriangleAlert, LuGlobe, LuEllipsis} from "react-icons/lu";
@@ -204,4 +204,42 @@ export function OfficialShell({ page, go, theme, toggle, toggleLang, children, o
       <main className="o-main">{children}<p className="project-note">{s.projectNote}</p></main>
     </div>
   );
+}
+export const notify=(message,tone='ok')=>{if(!message)return;window.dispatchEvent(new CustomEvent('civicsync:toast',{detail:{message,tone}}));};
+
+export function ToastHost(){
+  const [items,setItems]=useState([]);
+  useEffect(()=>{
+    const onToast=(event)=>{
+      const id=Math.random().toString(36).slice(2);
+      const item={id,message:event.detail?.message||'',tone:event.detail?.tone||'ok'};
+      if(!item.message)return;
+      setItems(current=>[...current,item]);
+      window.setTimeout(()=>setItems(current=>current.filter(x=>x.id!==id)),6000);
+    };
+    window.addEventListener('civicsync:toast',onToast);
+    return ()=>window.removeEventListener('civicsync:toast',onToast);
+  },[]);
+  const hi=(document.documentElement.lang||'en').startsWith('hi');
+  if(!items.length)return null;
+  return <div className="toast-host" role="status" aria-live="polite">
+    {items.map(item=><div className={`toast toast-${item.tone}`} key={item.id}>
+      <span className="toast-mark" aria-hidden="true">✓</span>
+      <span>{item.message}</span>
+      <button type="button" className="toast-x" aria-label={hi?'संदेश बंद करें':'Dismiss message'} onClick={()=>setItems(current=>current.filter(x=>x.id!==item.id))}>×</button>
+    </div>)}
+  </div>;
+}
+
+export function StageStrip({status}){
+  const hi=(document.documentElement.lang||'en').startsWith('hi');
+  const steps=[hi?'दर्ज':'Reported',statusLabel('Routing Review'),statusLabel('Assigned'),statusLabel('In Progress'),statusLabel('Verification Pending'),statusLabel('Resolved')];
+  const index=['Routing Review','Assigned','In Progress','Verification Pending','Resolved'].indexOf(status);
+  const current=status==='Resolved'?5:(index<0?0:index+1);
+  return <ol className="stage-strip" aria-label={hi?'प्रगति':'Progress'}>
+    {steps.map((label,i)=><li key={label} className={'stage-step'+(i<current?' is-done':'')+(i===current?' is-current':'')}>
+      <span className="stage-dot" aria-hidden="true" />
+      <span className="stage-name">{label}</span>
+    </li>)}
+  </ol>;
 }

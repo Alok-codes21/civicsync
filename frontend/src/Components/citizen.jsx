@@ -61,15 +61,37 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
   const [duplicateMatches, setDuplicateMatches] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
+  const [errors, setErrors] = useState({});
+  const fieldRefs = {
+    title: useRef(null), category: useRef(null), desc: useRef(null),
+    ward: useRef(null), address: useRef(null), consent: useRef(null),
+  };
+  const validate = () => {
+    const next = {};
+    if (!f.title.trim()) next.title = t.errTitle;
+    if (!f.category) next.category = t.errCategory;
+    if (f.desc.trim().length < 20) next.desc = t.errDesc;
+    if (!f.ward.trim()) next.ward = t.errWard;
+    if (!f.location.address.trim() && (f.location.latitude == null || f.location.longitude == null)) next.address = t.errLocation;
+    if (!f.ok) next.consent = t.errConsent;
+    setErrors(next);
+    const order = ["title", "category", "desc", "ward", "address", "consent"];
+    const first = order.find((key) => next[key]);
+    if (first) fieldRefs[first].current?.focus();
+    return !first;
+  };
   const cameraInput = useRef(null);
   const galleryInput = useRef(null);
   const photoUrls = useRef(new Set());
   useEffect(() => () => photoUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
-  const set = (k) => (e) => setF((current) => ({
-    ...current,
-    [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
-  }));
+  const set = (k) => (e) => {
+    setErrors((current) => (current[k] ? { ...current, [k]: undefined } : current));
+    setF((current) => ({
+      ...current,
+      [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
+    }));
+  };
   const getLocation = () => {
     if (!navigator.geolocation) {
       setLocationError("Location is not available in this browser. Enter an address instead.");
@@ -126,7 +148,8 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
   };
   const submit = async (e) => {
     e.preventDefault();
-    if (!valid || submitting) return;
+    if (submitting) return;
+    if (!validate()) return;
     setSubmitting(true);
     const saved = await onSubmit(f, draft?.id);
     if (!saved) setSubmitting(false);
@@ -147,19 +170,22 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
       <Back onClick={cancel} />
       <h1 className="page-title">{t.reportTitlePage}</h1>
       <p className="page-sub">{t.reportSubtitle}</p>
-      <form className="form-grid" onSubmit={submit}>
+      <form className="form-grid" noValidate onSubmit={submit}>
         <div>
           <div className="card form-card">
             {assisted&&<section><h2>{t.assistedIntakeTitle}</h2><p>{t.assistedIntakeLead}</p><label className="field">{t.citizenUsername}<input value={f.citizenUsername||''} onChange={set('citizenUsername')}/></label><label className="field">{t.intakeChannel}<select value={f.channel||'assisted'} onChange={set('channel')}>{['assisted','phone','desk','offline'].map(x=><option key={x}>{x}</option>)}</select></label><label className="field">{t.reportLanguage}<select value={f.language||'en'} onChange={set('language')}><option value="en">English</option><option value="hi">{t.hindiSome}</option></select></label><label className="field">{t.citizenPhone}<input type="tel" value={f.phone||''} onChange={set('phone')}/></label></section>}
             <div className="field"><label htmlFor="report-title">{t.complaintTitle}</label>
-              <input id="report-title" maxLength={140} required value={f.title} onChange={set("title")} placeholder={t.titlePlaceholder} /></div>
+              <input id="report-title" maxLength={140} required ref={fieldRefs.title} aria-invalid={errors.title ? true : undefined} aria-describedby={errors.title ? "err-title" : undefined} value={f.title} onChange={set("title")} placeholder={t.titlePlaceholder} />
+              {errors.title && <small className="field-error" id="err-title" role="alert">{errors.title}</small>}</div>
             <div className="field"><label htmlFor="report-category">{t.categoryLabel}</label>
-              <select id="report-category" required value={f.category} onChange={set("category")}>
+              <select id="report-category" required ref={fieldRefs.category} aria-invalid={errors.category ? true : undefined} aria-describedby={errors.category ? "err-category" : undefined} value={f.category} onChange={set("category")}>
                 <option value="">{t.selectCategory}</option>
                 {categories.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
-              </select></div>
+              </select>
+              {errors.category && <small className="field-error" id="err-category" role="alert">{errors.category}</small>}</div>
             <div className="field" style={{ marginBottom: 0 }}><label htmlFor="report-desc">{t.descriptionLabel}</label>
-              <textarea id="report-desc" maxLength={4000} required value={f.desc} onChange={set("desc")} placeholder={t.descPlaceholder} /></div>
+              <textarea id="report-desc" maxLength={4000} required ref={fieldRefs.desc} aria-invalid={errors.desc ? true : undefined} aria-describedby={errors.desc ? "err-desc" : undefined} value={f.desc} onChange={set("desc")} placeholder={t.descPlaceholder} />
+              {errors.desc && <small className="field-error" id="err-desc" role="alert">{errors.desc}</small>}</div>
           </div>
           <div className="card form-card">
             <fieldset><legend>{t.hazardsLegend}</legend><p>{t.hazardsLead}</p>{Object.entries({open_manhole:t.hazardManhole,live_wire:t.hazardWire,unsafe_road:t.hazardRoad,water_loss:t.hazardWater,blocked_access:t.hazardAccess}).map(([code,label])=><label className="hazard-option" key={code}><input type="checkbox" checked={(f.hazards||[]).includes(code)} onChange={e=>setF(current=>({...current,hazards:e.target.checked?[...(current.hazards||[]),code]:(current.hazards||[]).filter(x=>x!==code)}))}/>{label}</label>)}</fieldset>
@@ -190,11 +216,13 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
             </div>
           </div>
           <div className="card form-card">
-            <div className="field"><label htmlFor="report-ward">{t.wardLabel}</label><input id="report-ward" maxLength={140} required value={f.ward || ""} onChange={set("ward")} placeholder="e.g. 38" /></div><div className="field">
+            <div className="field"><label htmlFor="report-ward">{t.wardLabel}</label><input id="report-ward" maxLength={140} required ref={fieldRefs.ward} aria-invalid={errors.ward ? true : undefined} aria-describedby={errors.ward ? "err-ward" : undefined} value={f.ward || ""} onChange={set("ward")} placeholder="e.g. 38" />
+              {errors.ward && <small className="field-error" id="err-ward" role="alert">{errors.ward}</small>}</div><div className="field">
               <label htmlFor="report-address">{t.addressLabel}</label>
-              <input id="report-address" maxLength={180} required={f.location.latitude == null} value={f.location.address}
-                onChange={(e) => setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } }))}
+              <input id="report-address" maxLength={180} required={f.location.latitude == null} ref={fieldRefs.address} aria-invalid={errors.address ? true : undefined} aria-describedby={errors.address ? "err-address" : undefined} value={f.location.address}
+                onChange={(e) => { setErrors((current) => (current.address ? { ...current, address: undefined } : current)); setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } })); }}
                 placeholder={t.addressPlaceholder} />
+              {errors.address && <small className="field-error" id="err-address" role="alert">{errors.address}</small>}
             </div>
             <button className="btn" type="button" onClick={getLocation} disabled={locating}>
               <LuMapPin /> {locating ? t.findingLocation : t.useLocation}
@@ -241,10 +269,12 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
             )}
           </div>
           <label className="consent">
-            <input type="checkbox" required checked={f.ok} onChange={set("ok")} />
+            <input type="checkbox" required ref={fieldRefs.consent} aria-invalid={errors.consent ? true : undefined} aria-describedby={errors.consent ? "err-consent" : undefined} checked={f.ok} onChange={set("ok")} />
             <span>{t.consent}</span>
           </label>
-          <button className="btn primary" type="submit" style={{ width: "100%", height: 48, fontSize: 14 }} disabled={!f.ok || submitting}>
+          {errors.consent && <small className="field-error" id="err-consent" role="alert">{errors.consent}</small>}
+          {Object.values(errors).some(Boolean) && <p className="field-error" role="alert">{t.fixErrors}</p>}
+          <button className="btn primary" type="submit" style={{ width: "100%", height: 48, fontSize: 14 }} disabled={submitting}>
             {submitting ? t.savingComplaint : t.submitComplaint}
           </button>
           <div className="row2" style={{ marginTop: 16 }}>

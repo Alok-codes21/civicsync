@@ -18,6 +18,8 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
   const [noticeText, setNoticeText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const clearField = (key) => setFieldErrors((current) => (current[key] ? { ...current, [key]: undefined } : current));
   useEffect(() => { api("/auth/providers").then(setProviders).catch(() => setProviders(null)); }, []);
 
   const googleOn = !!(providers && providers.google && providers.google.enabled);
@@ -25,7 +27,7 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
   const validEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address);
 
   const goTo = (next) => {
-    setView(next); setStage("form"); setCode(""); setNoticeText(""); setError("");
+    setView(next); setStage("form"); setCode(""); setNoticeText(""); setError(""); setFieldErrors({});
     if (next === "signup") setPassword("");
   };
   const fail = (e) => {
@@ -42,24 +44,34 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
 
   const submitSignup = async (event) => {
     event.preventDefault();
-    if (first.trim().length < 1) return setError(s.enterFirstName);
-    if (!validEmail) return setError(s.enterEmailCode);
-    if (password.length < 12 || password.length > 128) return setError(s.choosePassword);
-    if (!terms) return setError(s.acceptTerms);
+    const next = {};
+    if (first.trim().length < 1) next.first = s.enterFirstName;
+    if (!validEmail) next.email = s.enterEmailCode;
+    if (password.length < 12 || password.length > 128) next.password = s.choosePassword;
+    if (!terms) next.terms = s.acceptTerms;
+    setFieldErrors(next);
+    if (Object.keys(next).length) return;
     setError(""); setBusy(true);
     try { await sendCode({ email: address, mode: "signup", name: `${first.trim()} ${last.trim()}`.trim(), password }); }
     catch (e) { fail(e); } finally { setBusy(false); }
   };
   const submitSignin = async (event) => {
     event.preventDefault();
-    if (!validEmail) return setError(s.enterEmail);
+    const next = {};
+    if (!validEmail) next.email = s.enterEmail;
+    setFieldErrors(next);
+    if (Object.keys(next).length) return;
     setError(""); setBusy(true);
     try { await sendCode({ email: address, mode: "signin" }); }
     catch (e) { fail(e); } finally { setBusy(false); }
   };
   const submitStaff = async (event) => {
     event.preventDefault();
-    if (!validEmail || !password) return setError(s.enterStaff);
+    const next = {};
+    if (!validEmail) next.email = s.enterStaff;
+    if (!password) next.password = s.enterStaff;
+    setFieldErrors(next);
+    if (Object.keys(next).length) return;
     setError(""); setBusy(true);
     try {
       const sent = await api("/auth/staff/start", { method: "POST", body: { email: address, password } });
@@ -133,7 +145,8 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
             <div className="access-row">
               <div>
                 <label htmlFor="access-first">{s.firstName}</label>
-                <input id="access-first" autoComplete="given-name" value={first} onChange={(event) => setFirst(event.target.value)} placeholder={s.firstName} />
+                <input id="access-first" autoComplete="given-name" aria-invalid={fieldErrors.first ? true : undefined} value={first} onChange={(event) => { clearField("first"); setFirst(event.target.value); }} placeholder={s.firstName} />
+                {fieldErrors.first && <small className="field-error" role="alert">{fieldErrors.first}</small>}
               </div>
               <div>
                 <label htmlFor="access-last">{s.lastName}</label>
@@ -141,19 +154,22 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
               </div>
             </div>
             <label htmlFor="access-email">{s.email}</label>
-            <input id="access-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+            <input id="access-email" type="email" autoComplete="email" aria-invalid={fieldErrors.email ? true : undefined} aria-describedby={fieldErrors.email ? "err-access-email" : undefined} value={email} onChange={(event) => { clearField("email"); setEmail(event.target.value); }} placeholder="you@example.com" />
+          {fieldErrors.email && <small className="field-error" id="err-access-email" role="alert">{fieldErrors.email}</small>}
             <label htmlFor="access-password">{s.password}</label>
             <div className="access-password">
-              <input id="access-password" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={128} value={password}
-                onChange={(event) => setPassword(event.target.value)} placeholder={s.passwordHint} />
+              <input id="access-password" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={128} value={password} aria-invalid={fieldErrors.password ? true : undefined} aria-describedby={fieldErrors.password ? "err-access-password" : undefined}
+                onChange={(event) => { clearField("password"); setPassword(event.target.value); }} placeholder={s.passwordHint} />
               <button type="button" className="access-eye" aria-label={showPassword ? s.hide : s.show} onClick={() => setShowPassword((v) => !v)}>
                 {showPassword ? s.hide : s.show}
               </button>
             </div>
             <label className="access-terms">
-              <input type="checkbox" checked={terms} onChange={(event) => setTerms(event.target.checked)} />
+              <input type="checkbox" checked={terms} aria-invalid={fieldErrors.terms ? true : undefined} onChange={(event) => { clearField("terms"); setTerms(event.target.checked); }} />
               <span>{s.terms}</span>
             </label>
+            {fieldErrors.terms && <small className="field-error" role="alert">{fieldErrors.terms}</small>}
+            {fieldErrors.password && <small className="field-error" id="err-access-password" role="alert">{fieldErrors.password}</small>}
             {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
             <button disabled={busy} className="btn primary access-submit" type="submit">
               {busy ? s.sendingCode : s.createAccount} <LuArrowRight />
@@ -176,15 +192,17 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
           <form className="access-form" onSubmit={submitStaff}>
             <p className="muted">{s.staffLead}</p>
             <label htmlFor="access-email">{s.staffEmail}</label>
-            <input id="access-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+            <input id="access-email" type="email" autoComplete="username" aria-invalid={fieldErrors.email ? true : undefined} aria-describedby={fieldErrors.email ? "err-access-email" : undefined} value={email} onChange={(event) => { clearField("email"); setEmail(event.target.value); }} placeholder="you@example.com" />
+            {fieldErrors.email && <small className="field-error" id="err-access-email" role="alert">{fieldErrors.email}</small>}
             <label htmlFor="access-password">{s.password}</label>
             <div className="access-password">
-              <input id="access-password" type={showPassword ? "text" : "password"} autoComplete="current-password" maxLength={200} value={password}
-                onChange={(event) => setPassword(event.target.value)} placeholder={s.password} />
+              <input id="access-password" type={showPassword ? "text" : "password"} autoComplete="current-password" maxLength={200} value={password} aria-invalid={fieldErrors.password ? true : undefined} aria-describedby={fieldErrors.password ? "err-access-password" : undefined}
+                onChange={(event) => { clearField("password"); setPassword(event.target.value); }} placeholder={s.password} />
               <button type="button" className="access-eye" aria-label={showPassword ? s.hide : s.show} onClick={() => setShowPassword((v) => !v)}>
                 {showPassword ? s.hide : s.show}
               </button>
             </div>
+            {fieldErrors.password && <small className="field-error" id="err-access-password" role="alert">{fieldErrors.password}</small>}
             {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
             <button disabled={busy} className="btn primary access-submit" type="submit">
               {busy ? s.checking : s.continue} <LuArrowRight />
@@ -205,7 +223,8 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s }) {
         <form className="access-form" onSubmit={submitSignin}>
           <p className="muted">{s.signInLead}</p>
           <label htmlFor="access-email">{s.email}</label>
-          <input id="access-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+          <input id="access-email" type="email" autoComplete="email" aria-invalid={fieldErrors.email ? true : undefined} aria-describedby={fieldErrors.email ? "err-access-email" : undefined} value={email} onChange={(event) => { clearField("email"); setEmail(event.target.value); }} placeholder="you@example.com" />
+          {fieldErrors.email && <small className="field-error" id="err-access-email" role="alert">{fieldErrors.email}</small>}
           {(error || notice) && <span className="access-error" role="alert">{error || notice}</span>}
           <button disabled={busy} className="btn primary access-submit" type="submit">
             {busy ? s.sendingCode : s.continueWithEmail} <LuArrowRight />
