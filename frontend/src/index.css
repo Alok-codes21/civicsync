@@ -457,7 +457,7 @@ fieldset { border:1px solid var(--line); border-radius:12px; padding:16px; min-w
 .nav-link{background:none;border:none;color:var(--muted);font-size:14px;font-weight:500;padding:8px 12px;border-radius:8px;min-height:0}
 .nav-link:hover{color:var(--text);background:var(--surface-2)}
 .landing-actions{display:flex;align-items:center;gap:8px}
-.lang-btn{min-height:36px;min-width:44px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+.lang-btn{min-height:36px;min-width:64px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;line-height:1.5;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .lang-btn:hover{background:var(--surface-2)}
 .eyebrow{font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent)}
 @media(max-width:760px){

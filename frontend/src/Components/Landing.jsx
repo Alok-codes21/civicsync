@@ -236,8 +236,9 @@ export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onS
             ))}
           </nav>
           <div className="landing-actions">
-            <button type="button" className="lang-btn" onClick={toggleLang} aria-label={lang === "en" ? "भाषा बदलें" : "Switch language"}>
-              {lang === "en" ? "हिं" : "EN"}
+            <button type="button" className="lang-btn" onClick={toggleLang} aria-label={lang === "en" ? "भाषा बदलें" : "Switch language"} lang={lang === "en" ? "hi" : "en"}>
+              <LuGlobe size={14} aria-hidden="true" />
+              <span>{lang === "en" ? "हिंदी" : "English"}</span>
             </button>
             <ThemeBtn theme={theme} toggle={toggle} />
             <button className="btn primary" onClick={() => go("report")}>{s.reportIssue}</button>
