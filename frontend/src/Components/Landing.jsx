@@ -284,7 +284,7 @@ export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onS
           <div className="landing-actions">
             <LangSeg lang={lang} toggle={toggleLang} className="lang-row" />
             <ThemeBtn theme={theme} toggle={toggle} />
-            <button className="btn primary" onClick={() => go("report")}>{s.reportIssue}</button>
+            <button className="btn primary" aria-label={s.reportIssue} onClick={() => go("report")}><span className="btn-long">{s.reportIssue}</span><span className="btn-short">{s.reportShort}</span></button>
             <div className="menu-wrap">
               <button type="button" className="menu-btn" ref={menuBtn} aria-expanded={menuOpen} aria-controls="landing-menu"
                 onClick={() => setMenuOpen((open) => !open)}>
@@ -292,7 +292,6 @@ export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onS
               </button>
               {menuOpen && (
                 <div className="menu-panel" id="landing-menu" ref={menuPanel}>
-                  <button type="button" className="menu-primary" onClick={() => { closeMenu(); go("report"); }}>{s.reportIssue}</button>
                   <nav aria-label="Portals">
                     {portals.map(([label, to]) => (
                       <button key={label} type="button" onClick={() => { closeMenu(); go(to); }}>{label}</button>
