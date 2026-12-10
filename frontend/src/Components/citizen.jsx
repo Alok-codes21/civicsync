@@ -92,6 +92,24 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
       [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
     }));
   };
+  /* Reverse geocode the fix and prefill the address field with the full address.
+     Only fills an empty field, so anything the citizen typed is never overwritten,
+     and every failure stays silent: the field simply stays as it was. */
+  const fillAddressFromCoords = async (latitude, longitude) => {
+    try {
+      const res = await fetch(`/api/geocode/reverse?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&lang=${encodeURIComponent(document.documentElement.lang || "en")}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const address = typeof data?.address === "string" ? data.address.trim() : "";
+      if (!address) return;
+      setF((current) => (current.location.address.trim() ? current : {
+        ...current,
+        location: { ...current.location, address },
+      }));
+    } catch {
+      /* no address, no message: the citizen can still type one */
+    }
+  };
   const getLocation = () => {
     if (!navigator.geolocation) {
       setLocationError("Location is not available in this browser. Enter an address instead.");
@@ -111,6 +129,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
           },
         }));
         setLocating(false);
+        fillAddressFromCoords(coords.latitude, coords.longitude);
       },
       (error) => {
         setLocationError(error.code === error.PERMISSION_DENIED
