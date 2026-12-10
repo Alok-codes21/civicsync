@@ -95,6 +95,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
   /* Reverse geocode the fix and prefill the address field with the full address.
      Only fills an empty field, so anything the citizen typed is never overwritten,
      and every failure stays silent: the field simply stays as it was. */
+  const [gpsAddress, setGpsAddress] = useState(false);
   const fillAddressFromCoords = async (latitude, longitude) => {
     try {
       const res = await fetch(`/api/geocode/reverse?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&lang=${encodeURIComponent(document.documentElement.lang || "en")}`);
@@ -106,6 +107,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
         ...current,
         location: { ...current.location, address },
       }));
+      setGpsAddress(true);
     } catch {
       /* no address, no message: the citizen can still type one */
     }
@@ -239,9 +241,10 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
               {errors.ward && <small className="field-error" id="err-ward" role="alert">{errors.ward}</small>}</div><div className="field">
               <label htmlFor="report-address">{t.addressLabel}</label>
               <input id="report-address" maxLength={180} required={f.location.latitude == null} ref={fieldRefs.address} aria-invalid={errors.address ? true : undefined} aria-describedby={errors.address ? "err-address" : undefined} value={f.location.address}
-                onChange={(e) => { setErrors((current) => (current.address ? { ...current, address: undefined } : current)); setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } })); }}
+                onChange={(e) => { setGpsAddress(false); setErrors((current) => (current.address ? { ...current, address: undefined } : current)); setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } })); }}
                 placeholder={t.addressPlaceholder} />
               {errors.address && <small className="field-error" id="err-address" role="alert">{errors.address}</small>}
+              {gpsAddress && !errors.address && <small className="field-hint">{t.gpsAddressHint}</small>}
             </div>
             <button className="btn" type="button" onClick={getLocation} disabled={locating}>
               <LuMapPin /> {locating ? t.findingLocation : t.useLocation}

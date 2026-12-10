@@ -27,6 +27,21 @@ const key = (lat, lon) => `${round(lat)},${round(lon)}`
 
 /* Build one readable line: house number and road first, then the neighbourhood or
    suburb, then city, then pincode. Whatever the place is missing is skipped. */
+
+/* One readable line: street, then neighbourhood or suburb, then city, then pincode.
+   A missing street drops out rather than being invented. */
+function composeAddress({ street, area, city, postcode }) {
+  const parts = [street, area, city, postcode].map((p) => (p ? String(p).trim() : '')).filter(Boolean)
+  const seen = new Set()
+  const unique = parts.filter((p) => {
+    const k = p.toLowerCase()
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+  return unique.join(', ').slice(0, 180)
+}
+
 function formatAddress(a) {
   if (!a) return ''
   const road = [a.house_number, a.road].filter(Boolean).join(' ')
@@ -75,8 +90,10 @@ async function lookupNominatim(lat, lon, lang) {
   return formatAddress(body.address)
 }
 
-/* Photon (also OpenStreetMap data) needs no key and tolerates server use, so it
-   covers the case where Nominatim refuses this deployment's address. */
+/* Photon (also OpenStreetMap data) carries the local street and suburb that
+   Nominatim often lacks, so it is the primary source. Its `name` field is a point of
+   interest ("BR Irrigation"), which must never reach the form, so only street,
+   neighbourhood, suburb, city and postcode are read. */
 async function lookupPhoton(lat, lon, lang) {
   const url = `https://photon.komoot.io/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&lang=${lang === 'hi' ? 'hi' : 'en'}`
   const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) })
@@ -84,10 +101,9 @@ async function lookupPhoton(lat, lon, lang) {
   const body = await res.json().catch(() => null)
   const props = body && body.features && body.features[0] && body.features[0].properties
   if (!props) return ''
-  return formatAddress({
-    house_number: props.housenumber,
-    road: props.street || props.name,
-    neighbourhood: props.locality || props.district,
+  return composeAddress({
+    street: props.street,
+    area: props.suburb || props.locality || props.district || props.city_district,
     city: props.city || props.county,
     postcode: props.postcode,
   })
@@ -95,15 +111,15 @@ async function lookupPhoton(lat, lon, lang) {
 
 async function lookup(lat, lon, lang) {
   try {
-    const first = await lookupNominatim(lat, lon, lang)
+    const first = await lookupPhoton(lat, lon, lang)
     if (first) return first
   } catch (err) {
-    console.error(`nominatim lookup failed: ${err.message}`)
+    console.error(`photon lookup failed: ${err.message}`)
   }
   try {
-    return await lookupPhoton(lat, lon, lang)
+    return await lookupNominatim(lat, lon, lang)
   } catch (err) {
-    console.error(`photon lookup failed: ${err.message}`)
+    console.error(`nominatim lookup failed: ${err.message}`)
     return ''
   }
 }
