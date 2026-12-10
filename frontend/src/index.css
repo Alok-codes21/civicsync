@@ -543,3 +543,20 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 @media (max-width: 480px) { .menu-btn span { display: none; } .menu-btn { padding: 0 10px; } }
 @media (min-width: 768px) { .lang-seg.lang-row { display: inline-flex; } }
 @media (min-width: 1024px) { .c-row-links { display: flex; align-items: center; gap: 4px; } .wide-only { display: inline-flex; } }
+
+
+/* ---- Staff bottom tab bar below 1200px ----
+   The sidebar is 240px; from 1199px down it folds into a fixed bottom bar so the
+   four staff destinations stay one tap away at 44px+ targets. */
+.o-tabs { display: none; }
+@media (max-width: 1199px) {
+  .o-shell { grid-template-columns: 1fr; }
+  .side { display: none; }
+  .official-mobile-nav.o-strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px clamp(16px, 4vw, 40px); border-bottom: 1px solid var(--border); }
+  .o-main { padding-bottom: 104px; }
+  .o-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; display: grid; grid-template-columns: repeat(4, 1fr);
+    background: var(--surface); border-top: 1px solid var(--border); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.18); }
+  .o-tabs a { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: var(--muted); font-size: 11.5px; font-weight: 600; text-align: center; text-decoration: none; border-radius: 10px; padding: 4px 2px; }
+  .o-tabs a.active { color: var(--accent); background: var(--accent-soft); }
+}

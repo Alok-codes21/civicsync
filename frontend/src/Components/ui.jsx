@@ -266,14 +266,18 @@ export function OfficialShell({ page, go, theme, toggle, toggleLang, children, o
           </div>
         </div>
       </aside>
-      <nav className="official-mobile-nav" aria-label="Official dashboard"><Link to="/service" className="btn sm">{s.serviceInfo}</Link><Link to="/operations" className="btn sm">{s.complaintInsights}</Link>{auth?.role==='intake'&&<Link to="/report" className="btn sm">{s.assistedIntake}</Link>}<button className="btn sm" aria-label={s.signOut} onClick={onSignOut}>{s.signOut}</button><LangBtn lang={lang} toggle={toggleLang} /><ThemeBtn theme={theme} toggle={toggle}/>
-        {nav.map(([key, label, Icon]) => (
-          <button key={key} className={`btn sm ${page === key ? "soft" : ""}`} onClick={() => go(key)}>
-            <Icon size={15} /> {label}
-          </button>
-        ))}
+      <nav className="official-mobile-nav o-strip" aria-label="Official tools"><Link to="/service" className="btn sm">{s.serviceInfo}</Link><Link to="/operations" className="btn sm">{s.complaintInsights}</Link>{auth?.role==='intake'&&<Link to="/report" className="btn sm">{s.assistedIntake}</Link>}<button className="btn sm" aria-label={s.signOut} onClick={onSignOut}>{s.signOut}</button><LangSeg lang={lang} toggle={toggleLang} className="lang-row" /><ThemeBtn theme={theme} toggle={toggle}/>
       </nav>
       <main className="o-main">{children}<p className="project-note">{s.projectNote}</p></main>
+      {/* Below 1200px the sidebar folds into this bottom tab bar: the four
+          destinations a staff member moves between, at full 44px targets. */}
+      <nav className="o-tabs" aria-label={s.portalOfficial}>
+        {nav.map(([key, label, Icon]) => (
+          <Link key={key} to={'/' + key} aria-current={page === key ? "page" : undefined} className={page === key ? "active" : ""} onClick={() => go(key)}>
+            <Icon size={20} aria-hidden="true" /><span>{label}</span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }
