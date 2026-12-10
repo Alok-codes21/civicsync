@@ -127,7 +127,11 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
        sign up. Sign-up refuses an address that already has one. Staff addresses answer
        like unknown ones here, so this cannot be used to find staff accounts. */
     if (mode === 'signin' && !citizen) return res.status(404).json({ code: 'no_account', error: 'No account uses this email yet. Sign up to create one.' })
-    if (mode === 'signup' && citizen) return res.status(409).json({ code: 'account_exists', error: 'This email already has an account. Sign in instead.' })
+    /* Sign-up refuses ANY address that already has an account, not only a citizen one.
+       Without this, an address on a staff account fell through to the password write
+       below: it silently replaced that account's password and answered "code sent"
+       while sending nothing, because only citizen addresses are mailed. */
+    if (mode === 'signup' && existing) return res.status(409).json({ code: 'account_exists', error: 'This email already has an account. Sign in instead.' })
     if (mode === 'signup') {
       const password = typeof (req.body && req.body.password) === 'string' ? req.body.password : ''
       if (password.length < 12 || password.length > 128) return res.status(400).json({ error: 'Choose a password of 12 to 128 characters.' })
