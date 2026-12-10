@@ -574,3 +574,10 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 @media (min-width: 768px) {
   .landing-actions .menu-wrap { display: none; }
 }
+
+@media (max-width: 480px) {
+  /* The landing header drops its eyebrow below 480px: at 8px it costs about 130px
+     and the same line already sits in the hero right underneath, which was pushing
+     the Menu button off the row at 360. */
+  .landing-top .logo small { display: none; }
+}
