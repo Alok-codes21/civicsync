@@ -1,4 +1,5 @@
 import {MapLinks} from "./ui.jsx";
+import {MapPicker} from "./MapPicker.jsx";
 import { useEffect, useRef, useState } from "react";
 import {
   LuArrowLeft, LuSearch, LuCamera, LuUpload, LuSave, LuMapPin, LuCheck, LuCopy,
@@ -93,6 +94,37 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
       [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
     }));
   };
+  /* The pin on the map is the location. Every move updates the coordinates line, and
+     once the pin settles that exact point is reverse-geocoded into the address field.
+     The field stays editable: text the citizen typed is never overwritten, only a value
+     the app itself filled, and a failed lookup leaves the field exactly as it was. */
+  const [addressAuto, setAddressAuto] = useState(false);
+  const autoAddress = useRef(false);
+  const addressText = useRef("");
+  useEffect(() => { addressText.current = f.location.address; }, [f.location.address]);
+  const geocodeToken = useRef(0);
+  const markAutoAddress = (value) => { autoAddress.current = value; setAddressAuto(value); };
+  const fillAddressFromCoords = async (latitude, longitude) => {
+    const token = ++geocodeToken.current;
+    try {
+      const res = await fetch(`/api/geocode/reverse?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&lang=${encodeURIComponent(document.documentElement.lang || "en")}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const address = typeof data?.address === "string" ? data.address.trim() : "";
+      if (!address || token !== geocodeToken.current) return;
+      if (!autoAddress.current && addressText.current.trim()) return;
+      setF((current) => ({ ...current, location: { ...current.location, address } }));
+      markAutoAddress(true);
+    } catch {
+      /* no address, no message: the citizen can still type one */
+    }
+  };
+  /* accuracy is kept only for a device fix, so the line never claims a pin was measured. */
+  const pickLocation = (latitude, longitude, settled, accuracy = null) => {
+    setErrors((current) => (current.address ? { ...current, address: undefined } : current));
+    setF((current) => ({ ...current, location: { ...current.location, latitude, longitude, accuracy } }));
+    if (settled) fillAddressFromCoords(latitude, longitude);
+  };
   const getLocation = () => {
     if (!navigator.geolocation) {
       setLocationError("Location is not available in this browser. Enter an address instead.");
@@ -102,15 +134,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        setF((current) => ({
-          ...current,
-          location: {
-            ...current.location,
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-            accuracy: coords.accuracy,
-          },
-        }));
+        pickLocation(coords.latitude, coords.longitude, true, coords.accuracy);
         setLocating(false);
       },
       (error) => {
@@ -218,23 +242,27 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
           </div>
           <div className="card form-card">
             <div className="field"><label htmlFor="report-ward">{t.wardLabel}</label><input id="report-ward" maxLength={140} required ref={fieldRefs.ward} aria-invalid={errors.ward ? true : undefined} aria-describedby={errors.ward ? "err-ward" : undefined} value={f.ward || ""} onChange={set("ward")} placeholder="e.g. 38" />
-              {errors.ward && <small className="field-error" id="err-ward" role="alert">{errors.ward}</small>}</div><div className="field">
-              <label htmlFor="report-address">{t.addressLabel}</label>
-              <input id="report-address" maxLength={180} required={f.location.latitude == null} ref={fieldRefs.address} aria-invalid={errors.address ? true : undefined} aria-describedby={errors.address ? "err-address" : undefined} value={f.location.address}
-                onChange={(e) => { setErrors((current) => (current.address ? { ...current, address: undefined } : current)); setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } })); }}
-                placeholder={t.addressPlaceholder} />
-              {errors.address && <small className="field-error" id="err-address" role="alert">{errors.address}</small>}
-            </div>
-            <button className="btn" type="button" onClick={getLocation} disabled={locating}>
+              {errors.ward && <small className="field-error" id="err-ward" role="alert">{errors.ward}</small>}</div>
+            <MapPicker lat={f.location.latitude} lon={f.location.longitude} onPick={pickLocation} label={t.mapLabel} />
+            <small className="map-hint">{t.mapHint}</small>
+            <button className="btn" type="button" onClick={getLocation} disabled={locating} style={{ marginTop: 10 }}>
               <LuMapPin /> {locating ? t.findingLocation : t.useLocation}
             </button>
             {f.location.latitude != null && (
               <p className="location-coordinates" aria-live="polite">
-                GPS: {f.location.latitude.toFixed(5)}, {f.location.longitude.toFixed(5)}
+                {f.location.accuracy != null ? "GPS" : t.pinLabel}: {f.location.latitude.toFixed(5)}, {f.location.longitude.toFixed(5)}
                 {f.location.accuracy != null && ` (within ${Math.round(f.location.accuracy)} m)`}
               </p>
             )}
             {f.location.latitude != null && <MapLinks lat={f.location.latitude} lon={f.location.longitude} title={f.title} />}
+            <div className="field" style={{ marginTop: 14 }}>
+              <label htmlFor="report-address">{t.addressLabel}</label>
+              <input id="report-address" maxLength={180} required={f.location.latitude == null} ref={fieldRefs.address} aria-invalid={errors.address ? true : undefined} aria-describedby={errors.address ? "err-address" : undefined} value={f.location.address}
+                onChange={(e) => { markAutoAddress(false); setErrors((current) => (current.address ? { ...current, address: undefined } : current)); setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } })); }}
+                placeholder={t.addressPlaceholder} />
+              {errors.address && <small className="field-error" id="err-address" role="alert">{errors.address}</small>}
+              {addressAuto && !errors.address && <small className="field-hint">{t.gpsAddressHint}</small>}
+            </div>
             {locationError && <small className="upload-error" role="alert">{locationError}</small>}
             <div style={{ marginTop: 14 }}>
               <MapBox label={f.location.latitude != null
