@@ -292,6 +292,7 @@ export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onS
               </button>
               {menuOpen && (
                 <div className="menu-panel" id="landing-menu" ref={menuPanel}>
+                  <button type="button" className="menu-primary" onClick={() => { closeMenu(); go("report"); }}>{s.reportIssue}</button>
                   <nav aria-label="Portals">
                     {portals.map(([label, to]) => (
                       <button key={label} type="button" onClick={() => { closeMenu(); go(to); }}>{label}</button>

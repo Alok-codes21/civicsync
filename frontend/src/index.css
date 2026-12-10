@@ -581,3 +581,12 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
      the Menu button off the row at 360. */
   .landing-top .logo small { display: none; }
 }
+
+@media (max-width: 480px) {
+  /* At 360 the row overflowed by 28px with the report button in it, so the button
+     moves into the Menu as its first, full-width item and the row keeps the
+     wordmark, the theme control and the Menu. */
+  .landing-actions > .btn.primary { display: none; }
+}
+.menu-panel .menu-primary { background: var(--accent); color: #fff; font-weight: 600; justify-content: center; }
+.menu-panel .menu-primary:hover { background: var(--accent); filter: brightness(1.05); }
