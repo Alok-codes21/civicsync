@@ -50,7 +50,7 @@ function Workspace(){
  if(!ready)return <div className="card form-card" role="status">{t.checkingSession}</div>;
  if(page==='landing')return <Landing go={go} theme={theme} toggle={toggle} lang={lang} toggleLang={toggleLang} auth={user?{...user,role:user.role==='citizen'?'public':user.role}:null} onAuth={signIn} onSignOut={signOut} onSession={adoptSession} notice={error}/>;
  const protectedPages=['report','mine','overview','assigned','escalation','drafts'];
- if(protectedPages.includes(page)&&!user){const backPage=['report','mine','drafts'].includes(page)?page:null;if(backPage)returnTo.current=backPage;return <Landing go={go} theme={theme} toggle={toggle} lang={lang} toggleLang={toggleLang} onAuth={signIn} onSession={adoptSession} next={page} notice={backPage?'':t.signInToWorkspace}/>;}
+ if(protectedPages.includes(page)&&!user){const backPage=['report','mine','drafts'].includes(page)?page:null;if(backPage)returnTo.current=backPage;return <Landing go={go} theme={theme} toggle={toggle} lang={lang} toggleLang={toggleLang} onAuth={signIn} onSession={adoptSession} next={page} notice={backPage?(error||''):(error||t.signInToWorkspace)}/>;}
  const isStaff=staff.includes(user?.role);
  if((['overview','assigned','escalation'].includes(page)&&!isStaff)||(page==='report'&&!['citizen','intake'].includes(user?.role)))return <div className="card form-card"><h1>{t.accessRestricted}</h1><p>{t.noRole}</p><button className="btn" onClick={()=>go('landing')}>{t.home}</button></div>;
  const shell={page,go,theme,toggle,lang,toggleLang,onSignOut:signOut,auth:user?{...user,role:user.role==='citizen'?'public':user.role}:null,complaints:list,drafts:[]};const Shell=isStaff?OfficialShell:CitizenShell;
