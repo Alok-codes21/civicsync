@@ -55,7 +55,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
     photos: (draft.photos || []).map((data) => ({ file: null, url: data, data })),
   } : {
     ...(assisted?{channel:'assisted',language:'en',citizenUsername:'',phone:''}:{}),title: "", category: "", desc: "", hazards: [], ok: false, photos: [], ward: "", intakeKey: crypto.randomUUID(),
-    location: { latitude: null, longitude: null, accuracy: null, address: "" },
+    location: { latitude: null, longitude: null, accuracy: null, address: "", detail: "" },
   });
   const [photoError, setPhotoError] = useState("");
   const [locationError, setLocationError] = useState("");
@@ -186,7 +186,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
   };
   const cancel = () => {
     const hasChanges = f.title.trim() || f.category || f.desc.trim() || f.photos.length ||
-      f.location.address.trim() || f.location.latitude != null || f.ok;
+      f.location.address.trim() || (f.location.detail || "").trim() || f.location.latitude != null || f.ok;
     if (hasChanges && !window.confirm("Discard unsaved changes? Choose Save Draft first to keep this report.")) return;
     go(draft ? "drafts" : "landing");
   };
@@ -254,7 +254,6 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
                 {f.location.accuracy != null && ` (within ${Math.round(f.location.accuracy)} m)`}
               </p>
             )}
-            {f.location.latitude != null && <MapLinks lat={f.location.latitude} lon={f.location.longitude} title={f.title} />}
             <div className="field" style={{ marginTop: 14 }}>
               <label htmlFor="report-address">{t.addressLabel}</label>
               <input id="report-address" maxLength={180} required={f.location.latitude == null} ref={fieldRefs.address} aria-invalid={errors.address ? true : undefined} aria-describedby={errors.address ? "err-address" : undefined} value={f.location.address}
@@ -262,6 +261,15 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
                 placeholder={t.addressPlaceholder} />
               {errors.address && <small className="field-error" id="err-address" role="alert">{errors.address}</small>}
               {addressAuto && !errors.address && <small className="field-hint">{t.gpsAddressHint}</small>}
+            </div>
+            {/* The citizen types this one. It is never filled from the pin, so a
+                lookup can never put words in their mouth about their own doorstep. */}
+            <div className="field" style={{ marginTop: 14 }}>
+              <label htmlFor="report-detail">{t.detailLabel}</label>
+              <input id="report-detail" maxLength={180} value={f.location.detail || ""}
+                onChange={(e) => setF((current) => ({ ...current, location: { ...current.location, detail: e.target.value } }))}
+                placeholder={t.detailPlaceholder} />
+              <small className="field-hint">{t.detailHint}</small>
             </div>
             {locationError && <small className="upload-error" role="alert">{locationError}</small>}
             <div style={{ marginTop: 14 }}>

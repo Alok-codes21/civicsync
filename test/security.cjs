@@ -81,7 +81,7 @@ test('retention redacts author, ward and latestUpdate; keeps accountability fiel
   assert.equal(c.lat,null);assert.equal(c.title,'[retention redacted]');assert.equal(c.description,'[retention redacted]')
   assert.equal(c.status,'Resolved');assert.ok(c.deadlineTs) // accountability fields retained
   const again=retention();assert.equal(again.complaintsRedacted,0);assert.equal(again.evidenceRemoved,0)
-  assert.deepEqual(retention().fieldsRedacted,['title','description','landmark','coordinates','ward','latestUpdate'])
+  assert.deepEqual(retention().fieldsRedacted,['title','description','landmark','detail','coordinates','ward','latestUpdate'])
 })
 test('severity review never extends a deadline: High shortens, Low keeps, original SLA immutable',async()=>{
   const c0=db.prepare('SELECT * FROM complaints WHERE id=?').get(id2)
