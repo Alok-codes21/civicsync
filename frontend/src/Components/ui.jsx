@@ -1,12 +1,24 @@
 import {Link} from 'react-router-dom';
 import { useEffect, useRef, useState } from "react";
 import {
-  LuShieldCheck, LuMoon, LuSun, LuBell, LuLogOut, LuLayoutDashboard, LuListChecks,
+  LuMoon, LuSun, LuBell, LuLogOut, LuLayoutDashboard, LuListChecks,
   LuTriangleAlert, LuGlobe, LuEllipsis, LuMenu} from "react-icons/lu";
+
+// CivicSync brand mark: civic location pin inside a sync ring, closed by a verified-resolution check.
+// Geometry is shared with /favicon.svg and /brand/civicsync-app-tile.svg (100x100 grid, 0.69 inset).
+export const LogoMark = (props) => (
+  <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false" {...props}>
+    <g transform="translate(50 50) scale(0.69) translate(-50 -50)">
+      <path d="M25.96 69.04 A34 34 0 1 1 74.04 69.04" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" />
+      <path d="M50 62 C50 62 66.3 55.5 66.3 40 A16.3 16.3 0 1 0 33.7 40 C33.7 55.5 50 62 50 62 Z M44.11 40 a5.89 5.89 0 1 0 11.78 0 a5.89 5.89 0 1 0 -11.78 0 Z" fill="currentColor" fillRule="evenodd" />
+      <path d="M40.0 74.0 L48.0 82.0 L66.0 60.0" fill="none" stroke="currentColor" strokeWidth="9.5" strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  </svg>
+);
 
 export const Logo = ({ sub, onClick }) => (
   <button className="logo logo-button" onClick={onClick} aria-label="CivicSync home">
-    <div className="logo-mark"><LuShieldCheck /></div>
+    <div className="logo-mark"><LogoMark /></div>
     <div><b>CivicSync</b><small>{sub}</small></div>
   </button>
 );
