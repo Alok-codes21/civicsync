@@ -222,8 +222,11 @@ app.post('/api/login', async (req, res) => {
       !username.length || username.length > LOGIN_USERNAME_MAX ||
       !password.length || password.length > LOGIN_PASSWORD_MAX)
     return res.status(400).json({ error: 'Username and password must be text within length limits' })
-  const uname = username.toLowerCase()
-  const key = `${req.ip || req.socket.remoteAddress || 'unknown'}|${uname}`
+  /* The identifier is a username or the account's email address, so a citizen who has
+     never seen a username can still sign in. */
+  const raw = username.trim()
+  const uname = raw.includes('@') ? null : raw.toLowerCase()
+  const key = `${req.ip || req.socket.remoteAddress || 'unknown'}|${(uname || raw.toLowerCase())}`
   const now = Date.now()
   const recent = (loginFailures.get(key) || []).filter(ts => now - ts < LOGIN_WINDOW_MS)
   if (recent.length >= LOGIN_MAX_FAILURES) {
@@ -232,7 +235,9 @@ app.post('/api/login', async (req, res) => {
     res.setHeader('Retry-After', retryAfterSec)
     return res.status(429).json({ error: `Too many failed login attempts. Try again in ${Math.ceil(retryAfterSec / 60)} minute(s).`, retryAfterSec })
   }
-  const u = db.prepare('SELECT * FROM users WHERE username=?').get(uname)
+  const u = uname
+    ? db.prepare('SELECT * FROM users WHERE username=?').get(uname)
+    : db.prepare('SELECT * FROM users WHERE email=?').get(accounts.normalizeEmail(raw) || '')
   if (!u || !(await verifyPasswordAsync(password, u.passhash))) {
     recordFailure(key, now)
     return res.status(401).json({ error: 'Invalid username or password' })

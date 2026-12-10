@@ -107,6 +107,25 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
     }
   }
 
+  /* Sign-up details are held here until the emailed code proves the address. No
+     account exists before that, so an unverified sign-up leaves nothing behind. */
+  db.exec(`CREATE TABLE IF NOT EXISTS pending_signups (
+    email TEXT PRIMARY KEY, username TEXT NOT NULL, name TEXT NOT NULL,
+    passhash TEXT NOT NULL, createdTs INTEGER NOT NULL
+  )`)
+
+  const USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{2,23}$/
+  const usernameTaken = (username) =>
+    Boolean(db.prepare('SELECT 1 FROM users WHERE lower(username)=lower(?)').get(username)) ||
+    Boolean(db.prepare('SELECT 1 FROM pending_signups WHERE lower(username)=lower(?)').get(username))
+
+  /* Live check for the sign-up form. */
+  app.get('/api/auth/username-available', (req, res) => {
+    const username = typeof req.query.username === 'string' ? req.query.username.trim() : ''
+    if (!USERNAME_RE.test(username)) return res.json({ available: false, reason: 'format' })
+    return res.json({ available: !usernameTaken(username), reason: usernameTaken(username) ? 'taken' : 'free' })
+  })
+
   app.post('/api/auth/email/otp/request', async (req, res) => {
     if (!mailer.isEnabled()) return res.status(503).json({ error: 'Email sign-in is not configured on this server' })
     const email = accounts.normalizeEmail(req.body && req.body.email)
@@ -133,16 +152,18 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
        while sending nothing, because only citizen addresses are mailed. */
     if (mode === 'signup' && existing) return res.status(409).json({ code: 'account_exists', error: 'This email already has an account. Sign in instead.' })
     if (mode === 'signup') {
-      const password = typeof (req.body && req.body.password) === 'string' ? req.body.password : ''
+      const body = req.body || {}
+      const password = typeof body.password === 'string' ? body.password : ''
+      const username = typeof body.username === 'string' ? body.username.trim() : ''
+      const first = accounts.sanitizeName(body.firstName, '')
+      const last = accounts.sanitizeName(body.lastName, '')
+      if (!USERNAME_RE.test(username)) return res.status(400).json({ code: 'username_format', error: 'Choose a username of 3 to 24 letters, numbers, dots, dashes or underscores.' })
+      if (usernameTaken(username)) return res.status(409).json({ code: 'username_taken', error: 'That username is taken. Choose another.' })
       if (password.length < 12 || password.length > 128) return res.status(400).json({ error: 'Choose a password of 12 to 128 characters.' })
-      const name = accounts.sanitizeName(req.body && req.body.name, 'Citizen')
-      try {
-        if (!existing) accounts.createCitizen(db, { email, name })
-        db.prepare('UPDATE users SET passhash=?, email_verified=0 WHERE email=?').run(hashPassword(password), email)
-      } catch (err) {
-        console.error(`sign-up account preparation failed: ${err.message}`)
-        return res.status(500).json({ error: 'The account could not be prepared. Please try again.' })
-      }
+      if (!first) return res.status(400).json({ code: 'first_name', error: 'Enter your first name.' })
+      const name = `${first} ${last}`.trim()
+      db.prepare('INSERT INTO pending_signups(email,username,name,passhash,createdTs) VALUES (?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET username=excluded.username,name=excluded.name,passhash=excluded.passhash,createdTs=excluded.createdTs')
+        .run(email, username, name, hashPassword(password), Date.now())
     }
     try {
       if (!existing || existing.role === 'citizen') await sendCode(email)
@@ -188,13 +209,21 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
     if (user && user.role !== 'citizen') return invalid() // generic: staff accounts are not disclosed
     if (!user && mode === 'signin') return res.status(404).json({ code: 'no_account', error: 'No account uses this email yet. Sign up to create one.' })
     if (!user) {
-      try {
-        user = accounts.createCitizen(db, { email, name: req.body && req.body.name })
-      } catch (err) {
-        if (err.code !== 'SQLITE_CONSTRAINT_UNIQUE' && err.code !== 'SQLITE_CONSTRAINT_PRIMARYKEY') throw err
-        user = db.prepare('SELECT * FROM users WHERE email=?').get(email)
-        if (!user) throw err
+      const pending = db.prepare('SELECT * FROM pending_signups WHERE email=?').get(email)
+      if (!pending) return res.status(400).json({ error: 'Start the sign-up again to create the account.' })
+      if (usernameTaken(pending.username)) {
+        db.prepare('DELETE FROM pending_signups WHERE email=?').run(email)
+        return res.status(409).json({ code: 'username_taken', error: 'That username was taken while you verified. Choose another.' })
       }
+      try {
+        db.prepare('INSERT INTO users(username,passhash,name,role,email,email_verified) VALUES (?,?,?,?,?,1)')
+          .run(pending.username, pending.passhash, pending.name, 'citizen', email)
+        user = db.prepare('SELECT * FROM users WHERE email=?').get(email)
+      } catch (err) {
+        console.error(`sign-up account creation failed: ${err.message}`)
+        return res.status(500).json({ error: 'The account could not be created. Please try again.' })
+      }
+      db.prepare('DELETE FROM pending_signups WHERE email=?').run(email)
     } else {
       db.prepare('UPDATE users SET email_verified=1 WHERE username=?').run(user.username)
     }
