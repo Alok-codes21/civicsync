@@ -17,7 +17,7 @@ function mount({ app, db, authUser }) {
     /* A signed-in supervisor may also run it, so the purge needs no secret in a
        sandbox: the staff credential is the gate. */
     const user = authUser ? authUser(req) : null
-    const sessionOk = Boolean(user && user.role === 'supervisor')
+    const sessionOk = Boolean(user && ['official', 'supervisor'].includes(user.role))
     if (!headerOk && !sessionOk) return res.status(404).json({ error: 'Not found' })
     const counts = {}
     const run = (label, sql, ...args) => {
