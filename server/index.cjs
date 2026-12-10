@@ -178,9 +178,6 @@ app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }))
 const geocode = require('./geocode.cjs')
 geocode.mount({ app })
 
-/* one-time test-data purge; removed in the next deploy */
-require('./purge.cjs').mount({ app, db, authUser })
-
 /* login rate limiting: max 5 failed attempts per IP+username per 10 minutes.
    In-memory and bounded (oldest keys evicted past LOGIN_FAILURE_MAP_MAX); limits
    reset on restart - fine for this prototype, not sufficient for public deployment. */
