@@ -71,6 +71,25 @@ export function LangBtn({ lang, toggle }) {
 
 /* Segmented language control: two buttons, the active one marked for assistive
    tech. Shown in the header row from 768px up, inside the Menu below that. */
+/* Two plain map links for a point, so the address can be checked in a map without
+   any paid geocoding. Both need coordinates and nothing else; the Organic Maps link
+   carries the complaint's short title as its name when there is one. */
+export function MapLinks({ lat, lon, title }) {
+  if (lat == null || lon == null) return null;
+  const s = strings(document.documentElement.lang || "en");
+  const ll = `${Number(lat).toFixed(6)},${Number(lon).toFixed(6)}`;
+  const google = `https://www.google.com/maps/search/?api=1&query=${ll}`;
+  const name = title ? `&n=${encodeURIComponent(String(title).slice(0, 80))}` : "";
+  const organic = `https://omaps.app/map?v=1&ll=${ll}${name}`;
+  return (
+    <p className="map-links">
+      <a href={google} target="_blank" rel="noopener noreferrer">{s.openGoogleMaps}</a>
+      <span aria-hidden="true">·</span>
+      <a href={organic} target="_blank" rel="noopener noreferrer">{s.openOrganicMaps}</a>
+    </p>
+  );
+}
+
 export function LangSeg({ lang, toggle, className = "" }) {
   return (
     <div className={`lang-seg ${className}`.trim()} role="group" aria-label={lang === "en" ? "Language" : "भाषा"}>

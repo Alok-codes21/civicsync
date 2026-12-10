@@ -174,10 +174,6 @@ function authUser(req) {
 
 app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }))
 
-/* Reverse geocoding for the complaint form's address field (silent on failure). */
-const geocode = require('./geocode.cjs')
-geocode.mount({ app })
-
 /* login rate limiting: max 5 failed attempts per IP+username per 10 minutes.
    In-memory and bounded (oldest keys evicted past LOGIN_FAILURE_MAP_MAX); limits
    reset on restart - fine for this prototype, not sufficient for public deployment. */

@@ -596,3 +596,9 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 
 /* Helper line under the address field when GPS filled it in. */
 .field-hint { display: block; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+
+/* Two plain map links for the reported point: small and secondary, under the GPS line. */
+.map-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.map-links a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; font-weight: 500; }
+.map-links a:hover { color: var(--accent); }
+@media (max-width: 480px) { .map-links { font-size: 12px; } }

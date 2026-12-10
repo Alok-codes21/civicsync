@@ -1,3 +1,4 @@
+import {MapLinks} from "./ui.jsx";
 import { useEffect, useRef, useState } from "react";
 import {
   LuArrowLeft, LuSearch, LuCamera, LuUpload, LuSave, LuMapPin, LuCheck, LuCopy,
@@ -13,7 +14,7 @@ const Back = ({ onClick }) => {
   return <button className="back" onClick={onClick}><LuArrowLeft /> {t.back}</button>;
 };
 
-const MapBox = ({ label, extra }) => (<div className="location-disclosure"><small>Location supplied by reporter, not independently verified.</small><p>{label}</p>{extra}</div>);
+const MapBox = ({ label, extra, lat, lon, title }) => (<div className="location-disclosure"><small>Location supplied by reporter, not independently verified.</small><p>{label}</p><MapLinks lat={lat} lon={lon} title={title} />{extra}</div>);
 const words = (value) => new Set(
   value.toLowerCase().match(/[a-z0-9]{3,}/g)?.filter((word) =>
     !["the", "and", "near", "with", "for", "from", "this", "that", "has", "are"].includes(word)) || [],
@@ -92,26 +93,6 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
       [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
     }));
   };
-  /* Reverse geocode the fix and prefill the address field with the full address.
-     Only fills an empty field, so anything the citizen typed is never overwritten,
-     and every failure stays silent: the field simply stays as it was. */
-  const [gpsAddress, setGpsAddress] = useState(false);
-  const fillAddressFromCoords = async (latitude, longitude) => {
-    try {
-      const res = await fetch(`/api/geocode/reverse?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&lang=${encodeURIComponent(document.documentElement.lang || "en")}`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const address = typeof data?.address === "string" ? data.address.trim() : "";
-      if (!address) return;
-      setF((current) => (current.location.address.trim() ? current : {
-        ...current,
-        location: { ...current.location, address },
-      }));
-      setGpsAddress(true);
-    } catch {
-      /* no address, no message: the citizen can still type one */
-    }
-  };
   const getLocation = () => {
     if (!navigator.geolocation) {
       setLocationError("Location is not available in this browser. Enter an address instead.");
@@ -131,7 +112,6 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
           },
         }));
         setLocating(false);
-        fillAddressFromCoords(coords.latitude, coords.longitude);
       },
       (error) => {
         setLocationError(error.code === error.PERMISSION_DENIED
@@ -241,10 +221,9 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
               {errors.ward && <small className="field-error" id="err-ward" role="alert">{errors.ward}</small>}</div><div className="field">
               <label htmlFor="report-address">{t.addressLabel}</label>
               <input id="report-address" maxLength={180} required={f.location.latitude == null} ref={fieldRefs.address} aria-invalid={errors.address ? true : undefined} aria-describedby={errors.address ? "err-address" : undefined} value={f.location.address}
-                onChange={(e) => { setGpsAddress(false); setErrors((current) => (current.address ? { ...current, address: undefined } : current)); setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } })); }}
+                onChange={(e) => { setErrors((current) => (current.address ? { ...current, address: undefined } : current)); setF((current) => ({ ...current, location: { ...current.location, address: e.target.value } })); }}
                 placeholder={t.addressPlaceholder} />
               {errors.address && <small className="field-error" id="err-address" role="alert">{errors.address}</small>}
-              {gpsAddress && !errors.address && <small className="field-hint">{t.gpsAddressHint}</small>}
             </div>
             <button className="btn" type="button" onClick={getLocation} disabled={locating}>
               <LuMapPin /> {locating ? t.findingLocation : t.useLocation}
@@ -255,6 +234,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
                 {f.location.accuracy != null && ` (within ${Math.round(f.location.accuracy)} m)`}
               </p>
             )}
+            {f.location.latitude != null && <MapLinks lat={f.location.latitude} lon={f.location.longitude} title={f.title} />}
             {locationError && <small className="upload-error" role="alert">{locationError}</small>}
             <div style={{ marginTop: 14 }}>
               <MapBox label={f.location.latitude != null
@@ -525,7 +505,7 @@ export function Detail({ id, go, complaints: complaintList = complaints, onRefre
               <div className="info-box"><div className="l"><LuMapPin /> Location</div>{c.ward}<div className="muted" style={{ marginTop: 2 }}>{c.address}</div></div>
               <div className="info-box"><div className="l"><LuBuilding2 /> Assigned to</div>Road Department - Zone 4<div className="muted" style={{ marginTop: 2, display: "flex", gap: 6, alignItems: "center" }}><LuUser size={12} /> R. Verma (JE)</div></div>
             </div>
-            <MapBox label={c.ward} />
+            <MapBox label={c.ward} lat={c.location?.latitude} lon={c.location?.longitude} title={c.title} />
           </div>
           <div className="card form-card">
             <div className="eyebrow-sm">TIMELINE</div>
