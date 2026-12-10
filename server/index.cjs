@@ -7,6 +7,13 @@ const crypto = require('crypto')
 const Database = require('better-sqlite3')
 
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'civicsync.db')
+/* The host's filesystem does not survive a restart, so when a durable store is configured
+   the database is restored from it before it is opened. See server/dbstore.cjs. */
+const dbstore = require('./dbstore.cjs')
+if (DB_PATH !== ':memory:') {
+  const restored = dbstore.restoreSync(DB_PATH)
+  if (restored.restored) console.log(`Database restored from the durable snapshot (${restored.bytes} bytes)`)
+}
 let db
 try {
   db = new Database(DB_PATH)
@@ -132,6 +139,24 @@ app.use((req,res,next)=>{
 })
 app.use(require('./i18n.cjs').middleware)
 
+/* Every request that changes something snapshots the database before it answers, so a
+   deploy, restart or spin-down cannot lose it. Reads are untouched. */
+app.use((req, res, next) => {
+  if (!dbstore.isEnabled() || ['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
+  const send = res.json.bind(res)
+  let answered = false
+  res.json = (body) => {
+    if (answered) return send(body)
+    answered = true
+    dbstore.flush(db)
+      .then((r) => { if (r && r.bytes) console.log(`snapshot written (${r.bytes} bytes)`) })
+      .catch((err) => console.error(`snapshot failed: ${err.message}`))
+      .finally(() => send(body))
+    return res
+  }
+  next()
+})
+
 
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000 // sessions expire after 12 hours
 function authUser(req) {
@@ -238,4 +263,5 @@ app.use((err, req, res, next) => {
 })
 app.use((req, res) => res.status(404).json({ error:'Not found - this server is API-only' }))
 if (require.main === module) app.listen(PORT, process.env.HOST || '127.0.0.1', () => { sweep(); retention(); console.log(`CivicSync backend on http://127.0.0.1:${PORT}`) })
+dbstore.installGracefulExit(db)
 module.exports = { app, db, sweep, retention, _runMaintenance: runMaintenance, _loginFailures: loginFailures, _signupAttempts: signupAttempts, _otpAuth: otpAuth, _googleAuth: googleAuth, _mailer: mailer, _accounts: accounts, stop: () => { clearInterval(sweepTimer); db.close() } }
