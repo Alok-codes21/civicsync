@@ -560,3 +560,17 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
     color: var(--muted); font-size: 11px; line-height: 1.15; font-weight: 600; text-align: center; text-decoration: none; border-radius: 10px; padding: 6px 4px; }
   .o-tabs a.active { color: var(--accent); background: var(--accent-soft); }
 }
+
+
+/* ---- Guest landing header follows the citizen header ----
+   Segmented language control from 768px; below that the portals, the language
+   control and Official sign-in live in the Menu so the row stays one row. */
+.landing-top { flex-wrap: nowrap; }
+.landing-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+@media (max-width: 767px) {
+  .landing-nav.landing-row-links { display: none; }
+  .landing-actions > .lang-seg.lang-row { display: none; }
+}
+@media (min-width: 768px) {
+  .landing-actions .menu-wrap { display: none; }
+}

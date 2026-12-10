@@ -274,7 +274,8 @@ export function OfficialShell({ page, go, theme, toggle, toggleLang, children, o
       <nav className="o-tabs" aria-label={s.portalOfficial}>
         {nav.map(([key, label, Icon]) => (
           <Link key={key} to={'/' + key} aria-current={page === key ? "page" : undefined} className={page === key ? "active" : ""} onClick={() => go(key)}>
-            <Icon size={20} aria-hidden="true" /><span>{label}</span>
+            <Icon size={20} aria-hidden="true" />
+            <span>{({ overview: s.tabOverview, assigned: s.tabAssigned, escalation: s.tabEscalations, public: s.tabPublic })[key] || label}</span>
           </Link>
         ))}
       </nav>

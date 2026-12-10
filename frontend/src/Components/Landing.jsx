@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, googleStartUrl } from "../api";
-import { LuMapPin, LuTimer, LuShieldCheck, LuGlobe, LuArrowRight, LuLogOut } from "react-icons/lu";
-import { Logo, ThemeBtn } from "./ui";
+import { LuMapPin, LuTimer, LuShieldCheck, LuGlobe, LuArrowRight, LuLogOut, LuMenu } from "react-icons/lu";
+import { Logo, ThemeBtn, LangSeg } from "./ui";
 import { strings } from "../strings";
 
 function LandingAccess({ auth, onSignOut, onSession, go, notice, s, next }) {
@@ -247,6 +247,25 @@ function LandingAccess({ auth, onSignOut, onSession, go, notice, s, next }) {
 
 export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onSignOut, onSession, notice, next }) {
   const s = strings(lang);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtn = useRef(null);
+  const menuPanel = useRef(null);
+  const closeMenu = () => { setMenuOpen(false); if (menuBtn.current) menuBtn.current.focus(); };
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const panel = menuPanel.current;
+    const first = panel && panel.querySelector("a, button");
+    if (first) first.focus();
+    const onKey = (event) => { if (event.key === "Escape") { event.preventDefault(); closeMenu(); } };
+    const onPointer = (event) => {
+      if (panel && panel.contains(event.target)) return;
+      if (menuBtn.current && menuBtn.current.contains(event.target)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onPointer); };
+  }, [menuOpen]);
   const portals = [
     [s.citizen, "report"],
     [s.official, auth?.role === "public" ? "landing" : "overview"],
@@ -257,18 +276,38 @@ export default function Landing({ go, theme, toggle, lang, toggleLang, auth, onS
       <div className="wrap">
         <header className="landing-top">
           <Logo sub={s.eyebrow} />
-          <nav className="landing-nav" aria-label="Portals">
+          <nav className="landing-nav landing-row-links" aria-label="Portals">
             {portals.map(([label, to]) => (
               <button key={label} type="button" className="nav-link" onClick={() => go(to)}>{label}</button>
             ))}
           </nav>
           <div className="landing-actions">
-            <button type="button" className="lang-btn" onClick={toggleLang} aria-label={lang === "en" ? "भाषा बदलें" : "Switch language"} lang={lang === "en" ? "hi" : "en"}>
-              <LuGlobe size={14} aria-hidden="true" />
-              <span>{lang === "en" ? "हिंदी" : "English"}</span>
-            </button>
+            <LangSeg lang={lang} toggle={toggleLang} className="lang-row" />
             <ThemeBtn theme={theme} toggle={toggle} />
             <button className="btn primary" onClick={() => go("report")}>{s.reportIssue}</button>
+            <div className="menu-wrap">
+              <button type="button" className="menu-btn" ref={menuBtn} aria-expanded={menuOpen} aria-controls="landing-menu"
+                onClick={() => setMenuOpen((open) => !open)}>
+                <LuMenu size={18} aria-hidden="true" /><span>{s.menu}</span>
+              </button>
+              {menuOpen && (
+                <div className="menu-panel" id="landing-menu" ref={menuPanel}>
+                  <nav aria-label="Portals">
+                    {portals.map(([label, to]) => (
+                      <button key={label} type="button" onClick={() => { closeMenu(); go(to); }}>{label}</button>
+                    ))}
+                  </nav>
+                  <div className="menu-group">
+                    <span className="menu-cap">{s.language}</span>
+                    <LangSeg lang={lang} toggle={toggleLang} />
+                  </div>
+                  <div className="menu-group">
+                    <span className="menu-cap">{s.forOfficials}</span>
+                    <Link to="/?staff=1" onClick={() => closeMenu()}>{s.officialSignIn}</Link>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
         <div className="landing-content">
