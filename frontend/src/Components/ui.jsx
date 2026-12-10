@@ -1,8 +1,8 @@
 import {Link} from 'react-router-dom';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LuShieldCheck, LuMoon, LuSun, LuBell, LuLogOut, LuLayoutDashboard, LuListChecks,
-  LuTriangleAlert, LuGlobe, LuEllipsis} from "react-icons/lu";
+  LuTriangleAlert, LuGlobe, LuEllipsis, LuMenu} from "react-icons/lu";
 
 export const Logo = ({ sub, onClick }) => (
   <button className="logo logo-button" onClick={onClick} aria-label="CivicSync home">
@@ -69,10 +69,46 @@ export function LangBtn({ lang, toggle }) {
   );
 }
 
+/* Segmented language control: two buttons, the active one marked for assistive
+   tech. Shown in the header row from 768px up, inside the Menu below that. */
+export function LangSeg({ lang, toggle, className = "" }) {
+  return (
+    <div className={`lang-seg ${className}`.trim()} role="group" aria-label={lang === "en" ? "Language" : "भाषा"}>
+      <button type="button" aria-pressed={lang === "en"} onClick={() => lang !== "en" && toggle()}>EN</button>
+      <button type="button" aria-pressed={lang === "hi"} onClick={() => lang !== "hi" && toggle()} lang="hi">हिंदी</button>
+    </div>
+  );
+}
+
 export function CitizenShell({ page, go, theme, toggle, toggleLang, children, complaints = [], drafts = [], auth, onSignOut, lang = "en" }) {
   const s = strings(lang);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtn = useRef(null);
+  const menuPanel = useRef(null);
+  const closeMenu = () => { setMenuOpen(false); if (menuBtn.current) menuBtn.current.focus(); };
+  /* The Menu panel is a disclosure: focus moves to its first item on open, Escape
+     closes it and returns focus to the button, and a click outside closes it. */
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const panel = menuPanel.current;
+    const first = panel && panel.querySelector("a, button");
+    if (first) first.focus();
+    const onKey = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); closeMenu(); }
+    };
+    const onPointer = (event) => {
+      if (panel && panel.contains(event.target)) return;
+      if (menuBtn.current && menuBtn.current.contains(event.target)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
+    };
+  }, [menuOpen]);
   const [notificationError, setNotificationError] = useState("");
   const [grievanceNotifications, setGrievanceNotifications] = useState([]);
   const links = auth
@@ -121,25 +157,15 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
       <header className="c-nav">
         <div className="in">
           <Logo sub={s.portalCitizen} onClick={() => go("landing")} />
-          <div className="c-links">
+          <nav className="c-row-links" aria-label={s.menu}>
             {links.map(([k, l]) => (
-              <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={(page === k || (k === "mine" && page === "detail") ? "active" : "") + (k === "public" ? " desk-only" : "")}>{l}</Link>
+              <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined} className={page === k || (k === "mine" && page === "detail") ? "active" : ""}>{l}</Link>
             ))}
-            <span className="sp" />
-            <Link to="/operations" className="btn sm desk-only">{s.metrics}</Link><Link to="/service" className="btn sm desk-only">{s.serviceInfo}</Link>
-            <div className="more-wrap mob-only">
-              <button className="icon-btn" aria-label={s.more} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><LuEllipsis /></button>
-              {menuOpen && (
-                <div className="more-panel">
-                  <Link to="/public" onClick={() => setMenuOpen(false)}>{s.public}</Link>
-                  <Link to="/operations" onClick={() => setMenuOpen(false)}>{s.metrics}</Link>
-                  <Link to="/service" onClick={() => setMenuOpen(false)}>{s.serviceInfo}</Link>
-                  {auth ? <button onClick={() => { setMenuOpen(false); onSignOut(); }}>{s.signOut}</button>
-                        : <button onClick={() => { setMenuOpen(false); go("landing"); }}>{s.signIn}</button>}
-                </div>
-              )}
-            </div>
-            <LangBtn lang={lang} toggle={toggleLang} /><ThemeBtn theme={theme} toggle={toggle} />
+          </nav>
+          <div className="c-actions">
+            <Link to="/operations" className="btn sm wide-only">{s.metrics}</Link><Link to="/service" className="btn sm wide-only">{s.serviceInfo}</Link>
+            <LangSeg lang={lang} toggle={toggleLang} className="lang-row" />
+            <ThemeBtn theme={theme} toggle={toggle} />
             <div className="notification-wrap">
               <button className="icon-btn" aria-label={s.notifications} aria-expanded={notificationsOpen}
                 aria-controls="notification-panel" onClick={toggleNotifications}>
@@ -172,8 +198,40 @@ export function CitizenShell({ page, go, theme, toggle, toggleLang, children, co
               )}
             </div>
             {auth
-              ? <button className="icon-btn plain" aria-label="Sign out" title="Sign out" onClick={onSignOut}><LuLogOut /></button>
-              : <button className="btn sm" onClick={() => go("landing")}>{s.signIn}</button>}
+              ? <button className="icon-btn plain wide-only" aria-label="Sign out" title="Sign out" onClick={onSignOut}><LuLogOut /></button>
+              : <button className="btn sm wide-only" onClick={() => go("landing")}>{s.signIn}</button>}
+            <div className="menu-wrap">
+              <button type="button" className="menu-btn" ref={menuBtn} aria-expanded={menuOpen} aria-controls="site-menu"
+                onClick={() => setMenuOpen((open) => !open)}>
+                <LuMenu size={18} aria-hidden="true" /><span>{s.menu}</span>
+              </button>
+              {menuOpen && (
+                <div className="menu-panel" id="site-menu" ref={menuPanel}>
+                  <nav aria-label={s.menu}>
+                    {links.map(([k, l]) => (
+                      <Link key={k} to={k==='landing'?'/':'/'+k} aria-current={page===k?'page':undefined}
+                        className={page === k || (k === "mine" && page === "detail") ? "active" : ""}
+                        onClick={() => closeMenu()}>{l}</Link>
+                    ))}
+                    <Link to="/operations" onClick={() => closeMenu()}>{s.metrics}</Link>
+                    <Link to="/service" onClick={() => closeMenu()}>{s.serviceInfo}</Link>
+                  </nav>
+                  <div className="menu-group">
+                    <span className="menu-cap">{s.language}</span>
+                    <LangSeg lang={lang} toggle={toggleLang} />
+                  </div>
+                  <div className="menu-group">
+                    {auth
+                      ? <button type="button" onClick={() => { closeMenu(); onSignOut(); }}>{s.signOut}</button>
+                      : <button type="button" onClick={() => { closeMenu(); go("landing"); }}>{s.signIn}</button>}
+                  </div>
+                  <div className="menu-group">
+                    <span className="menu-cap">{s.forOfficials}</span>
+                    <Link to="/?staff=1" onClick={() => closeMenu()}>{s.officialSignIn}</Link>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>

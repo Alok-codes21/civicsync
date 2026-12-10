@@ -5,7 +5,14 @@ import { Logo, ThemeBtn } from "./ui";
 import { strings } from "../strings";
 
 function LandingAccess({ auth, onSignOut, onSession, go, notice, s, next }) {
-  const [view, setView] = useState("signin");
+  const [view, setView] = useState(() => {
+    /* The citizen header links "Official sign-in" straight to the staff tab. */
+    try {
+      return new URLSearchParams(window.location.search).get("staff") === "1" ? "staff" : "signin";
+    } catch {
+      return "signin";
+    }
+  });
   const [providers, setProviders] = useState(null);
   const [stage, setStage] = useState("form");
   const [first, setFirst] = useState("");

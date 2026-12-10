@@ -514,3 +514,32 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 @media (max-width:760px){.stage-strip{gap:4px 8px}.stage-step{font-size:11.5px}}
 
 .access-intent{margin:0 0 10px;padding:9px 11px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:6px;font-size:12.5px;line-height:1.5;color:var(--text)}
+
+
+/* ---- Citizen header: one row, Menu disclosure, segmented language control ----
+   Measured at 14px system-ui: the five Hindi primary links need 207px of text plus
+   padding; the logo block is 136px (36px mark + 12px gap + 88px wordmark) and the
+   three round controls are 136px. At 360px only 304px of the 328px available is
+   used, so the wordmark stays and the primary links live in the Menu below 1024px. */
+.c-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.c-row-links { display: none; }
+.c-row-links a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 10px; color: var(--muted); font-size: 14px; text-decoration: none; }
+.c-row-links a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.lang-seg { display: none; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.lang-seg button { min-height: 32px; min-width: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 13px; font-weight: 600; }
+.lang-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.menu-wrap { position: relative; }
+.menu-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; }
+.menu-btn:hover { background: var(--surface-2); }
+.menu-panel { position: absolute; right: 0; top: calc(100% + 8px); width: min(280px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,.3); z-index: 70; }
+.menu-panel nav { display: flex; flex-direction: column; gap: 2px; }
+.menu-panel a, .menu-panel button { width: 100%; min-height: 44px; display: flex; align-items: center; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text); font-size: 15px; text-align: left; text-decoration: none; }
+.menu-panel a:hover, .menu-panel button:hover { background: var(--surface-2); }
+.menu-panel a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.menu-group { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+.menu-cap { padding: 4px 12px 0; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.menu-group .lang-seg { display: inline-flex; margin: 0 12px 6px; align-self: flex-start; }
+.wide-only { display: none; }
+@media (max-width: 480px) { .menu-btn span { display: none; } .menu-btn { padding: 0 10px; } }
+@media (min-width: 768px) { .lang-seg.lang-row { display: inline-flex; } }
+@media (min-width: 1024px) { .c-row-links { display: flex; align-items: center; gap: 4px; } .wide-only { display: inline-flex; } }
