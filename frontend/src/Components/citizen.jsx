@@ -66,7 +66,7 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
   const [errors, setErrors] = useState({});
   const fieldRefs = {
     title: useRef(null), category: useRef(null), desc: useRef(null),
-    ward: useRef(null), address: useRef(null), consent: useRef(null),
+    ward: useRef(null), address: useRef(null), detail: useRef(null), consent: useRef(null),
   };
   const validate = () => {
     const next = {};
@@ -75,9 +75,10 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
     if (f.desc.trim().length < 20) next.desc = t.errDesc;
     if (!f.ward.trim()) next.ward = t.errWard;
     if (!f.location.address.trim() && (f.location.latitude == null || f.location.longitude == null)) next.address = t.errLocation;
+    if (!(f.location.detail || "").trim()) next.detail = t.errDetail;
     if (!f.ok) next.consent = t.errConsent;
     setErrors(next);
-    const order = ["title", "category", "desc", "ward", "address", "consent"];
+    const order = ["title", "category", "desc", "ward", "address", "detail", "consent"];
     const first = order.find((key) => next[key]);
     if (first) fieldRefs[first].current?.focus();
     return !first;
@@ -167,7 +168,8 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
     setPhotoError("");
   };
   const valid = f.title.trim() && f.category && f.desc.trim() && f.ok &&
-    (f.location.address.trim() || (f.location.latitude != null && f.location.longitude != null));
+    (f.location.address.trim() || (f.location.latitude != null && f.location.longitude != null)) &&
+    (f.location.detail || "").trim();
   const checkDuplicates = () => {
     setDuplicateMatches(findDuplicates(f, existingComplaints));
   };
@@ -266,10 +268,11 @@ export function Report({ go, onSubmit, onSaveDraft, complaints: existingComplain
                 lookup can never put words in their mouth about their own doorstep. */}
             <div className="field" style={{ marginTop: 14 }}>
               <label htmlFor="report-detail">{t.detailLabel}</label>
-              <input id="report-detail" maxLength={180} value={f.location.detail || ""}
-                onChange={(e) => setF((current) => ({ ...current, location: { ...current.location, detail: e.target.value } }))}
+              <input id="report-detail" maxLength={180} required ref={fieldRefs.detail} aria-invalid={errors.detail ? true : undefined} aria-describedby={errors.detail ? "err-detail" : undefined} value={f.location.detail || ""}
+                onChange={(e) => { setErrors((current) => (current.detail ? { ...current, detail: undefined } : current)); setF((current) => ({ ...current, location: { ...current.location, detail: e.target.value } })); }}
                 placeholder={t.detailPlaceholder} />
-              <small className="field-hint">{t.detailHint}</small>
+              {errors.detail && <small className="field-error" id="err-detail" role="alert">{errors.detail}</small>}
+              {!errors.detail && <small className="field-hint">{t.detailHint}</small>}
             </div>
             {locationError && <small className="upload-error" role="alert">{locationError}</small>}
             <div style={{ marginTop: 14 }}>
