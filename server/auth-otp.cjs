@@ -211,7 +211,8 @@ function mount({ app, db, hashToken, mailer = require('./mailer.cjs'), verifyPas
     if (!user) {
       const pending = db.prepare('SELECT * FROM pending_signups WHERE email=?').get(email)
       if (!pending) return res.status(400).json({ error: 'Start the sign-up again to create the account.' })
-      if (usernameTaken(pending.username)) {
+      /* Only a real account can block this, not the pending row we are about to use. */
+      if (db.prepare('SELECT 1 FROM users WHERE lower(username)=lower(?)').get(pending.username)) {
         db.prepare('DELETE FROM pending_signups WHERE email=?').run(email)
         return res.status(409).json({ code: 'username_taken', error: 'That username was taken while you verified. Choose another.' })
       }
