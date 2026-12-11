@@ -11,6 +11,11 @@ const jurisdiction = require('./jurisdiction.cjs')
 const DEMO_WARDS = ['Ward 12 - Gomti Nagar','Ward 8 - Aliganj','Ward 3 - Hazratganj']
 const reference = require('./reference.cjs')
 const phoneLib = require('./phone.cjs')
+function intakeDigest(body) {
+  const canonical = JSON.stringify(body, (_key, value) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
+  return crypto.createHash('sha256').update(canonical).digest('hex')
+}
 module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
   db.pragma('foreign_keys = ON')
   const columns = {
@@ -178,8 +183,19 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
       for(const key of ['title','description','ward'])if(!text(b[key]))fail(400,key+' required')
       if(!Object.hasOwn(DEPARTMENTS,b.category))fail(400,'Invalid category')
       const key=text(req.headers['idempotency-key'],120)
-      const digest=crypto.createHash('sha256').update(JSON.stringify(b)).digest('hex')
-      if(key){const prior=db.prepare('SELECT * FROM intake_keys WHERE actor=? AND key=?').get(u.username,key);if(prior){if(prior.digest!==digest)fail(409,'Idempotency key payload conflict');return {complaint:serialize(get(prior.complaintId),u),acknowledgementNumber:prior.complaintId,replayed:true}}}
+      const digest=intakeDigest(b)
+      if(key){
+        const prior=db.prepare('SELECT * FROM intake_keys WHERE actor=? AND key=?').get(u.username,key)
+        if(prior){
+          if(prior.digest!==digest){
+            // Preserve original-order retries for keys saved before canonical hashing.
+            const legacyDigest=crypto.createHash('sha256').update(JSON.stringify(b)).digest('hex')
+            if(prior.digest!==legacyDigest)fail(409,'Idempotency key payload conflict')
+            db.prepare('UPDATE intake_keys SET digest=? WHERE actor=? AND key=?').run(digest,u.username,key)
+          }
+          return {complaint:serialize(get(prior.complaintId),u),acknowledgementNumber:prior.complaintId,replayed:true}
+        }
+      }
       const location=coordinates(b),now=Date.now(),sev=severity(b)
       const r=configuredRoute(text(b.ward),b.category)
       const channel=u.role==='intake'?(b.channel||'assisted'):'web'
