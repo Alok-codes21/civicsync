@@ -1,5 +1,7 @@
 # Backend completion handoff
 
+First checkout: follow [Run and test](../README.md#run-and-test). Local staff provisioning and database backup/restore commands are in the [setup guide](SETUP.md).
+
 ## Officer hints
 
 Public source pages read 13 October 2026:
