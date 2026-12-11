@@ -27,9 +27,11 @@ Demo routes: `npm run demo` seeds labelled DEMO routes (demo officer account, si
 - Frontend is built separately by a teammate.
 
 ## Run
-```
+Start with the [README setup steps](../README.md#run-and-test) for prerequisites, clone/cd, PowerShell syntax and the health check. From the repository root in Bash/POSIX shell:
+
+```sh
 npm ci
-npm test          # 84 tests
+npm test          # current suite; optional model smoke is skipped without weights
 npm run demo      # scripted success + overdue/dispute/escalation/reopen scenarios, in memory
 DEMO_MODE=true npm start   # API on 127.0.0.1:3001
 ```

@@ -9,7 +9,12 @@ const src = process.env.DB_PATH || path.join(__dirname, '..', 'server', 'civicsy
 if (src === ':memory:') { console.error('Cannot back up an in-memory database from a separate process.'); process.exit(1) }
 if (path.resolve(src) === dest) { console.error('Destination must be different from the source database.'); process.exit(1) }
 const D = require('better-sqlite3')
-const db = new D(src, { fileMustExist: true })
+let db
+try { db = new D(src, { fileMustExist: true }) }
+catch (e) {
+  console.error(`Backup failed: cannot open source database (${e.code || e.message}). Start the API once to initialize it, or set DB_PATH to an existing readable CivicSync database.`)
+  process.exit(1)
+}
 db.backup(dest)
   .then(() => {
     const snap = new D(dest, { readonly: true })

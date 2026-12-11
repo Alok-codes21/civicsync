@@ -19,6 +19,15 @@ library_name: transformers.js
 
 
 
+# CivicSync integration
+
+This file preserves the upstream model card below, including upstream Python and
+Transformers.js examples. Those examples are **not CivicSync setup steps**; no
+Python, Transformers.js or GPU is required by this backend. Follow the
+[optional detector setup](SETUP.md#optional-local-detector) instead. CivicSync uses
+local CPU ONNX inference only as an unvalidated human-review signal, never as
+authenticity verification or an automatic moderation decision.
+
 # ai-image-detection (ONNX)
 
 

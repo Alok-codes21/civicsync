@@ -2,6 +2,10 @@
 
 API-only Node/Express/SQLite backend. No frontend, paid API, SMS, Aadhaar, municipal connection or deployment is included. An optional local-only image model is available as an unvalidated review signal. No fake photo/GPS/verification claims are inserted. This API includes authenticated civic workflows; existing route names remain, but legacy unauthenticated writes are disabled.
 
+For a first checkout, start with [Run and test](#run-and-test). See the
+[setup guide](docs/SETUP.md) for troubleshooting and local account/backup commands,
+and the [setup audit](docs/SETUP_AUDIT.md) for reproduced issues and verification limits.
+
 ## Backups
 
 Use the SQLite online backup API, which is safe on a running server in WAL mode:
@@ -13,26 +17,55 @@ It captures a consistent snapshot of the committed database state at the backup 
 
 ## Run and test
 
-```
+Install [Git](https://git-scm.com/downloads), [64-bit Node 22.x or 24.x](https://nodejs.org/en/download) (including npm), and curl for the shell health check first. Use a local,
+writable directory. Installation needs network access to npm and native-binary
+release hosts; see [prerequisites and troubleshooting](docs/SETUP.md#prerequisites).
+This is a JavaScript API, so there is no separate build command or frontend.
+
+In Bash or another POSIX shell:
+
+```sh
+git clone https://github.com/Alok-codes21/civicsync.git
+cd civicsync
+node --version
+npm --version
 npm ci
 npm test
+npm run demo
 DEMO_MODE=true npm start
 ```
+
+Leave the server running and, in a second terminal, check:
+
+```sh
+curl --fail http://127.0.0.1:3001/api/health
+```
+
+Expect HTTP 200 and JSON with `"ok":true`. The root URL `/` is not a web UI.
+Stop the server with Ctrl+C. `npm run demo` is a self-contained, in-memory scenario
+that exits; it does not leave a server running or seed your on-disk database.
+The optional detector download is **not required** for installation, tests or demo;
+without weights, one model smoke test is intentionally skipped.
 
 `HOST` defaults to loopback 127.0.0.1. `PORT` defaults to 3001. Use 64-bit Node 22.x or 24.x (tested locally with 22.23.3 and 24.21.0 on Linux). `DB_PATH` overrides `server/civicsync.db`. Old complaint tables are migrated additively; existing records are preserved but their unsupported evidence claims are marked legacy/unverified. Fresh databases have no fictional complaint seed. Back up an existing database before upgrading. Tests use an isolated in-memory database, actual HTTP requests and a temporary legacy database.
 
 ### Windows PowerShell (Node 24, no C++ build tools)
 
-Download the ZIP from `feature/verified-civic-workflows`, extract it to a **new folder**, and open that folder in VS Code. Do not copy an old `node_modules` into it. In the VS Code terminal:
+Install Git and Node 24 x64 (including npm). Clone the default branch below, or download its ZIP into a **new folder** and open that folder. Do not copy an old `node_modules` into it. In PowerShell (omit clone/cd if already in the extracted project folder):
 
 ```powershell
+git clone https://github.com/Alok-codes21/civicsync.git
+cd civicsync
 node -v
 node -p "process.platform + ' ' + process.arch"
 npm ci
 npm test
+npm run demo
 $env:DEMO_MODE="true"
 npm start
 ```
+
+In a second PowerShell terminal, check `(Invoke-RestMethod http://127.0.0.1:3001/api/health).ok`; expect `True`. If PowerShell blocks `npm.ps1`, use `npm.cmd` in place of `npm` rather than changing system execution policy.
 
 The checks should show Node `v24.x` (or `v22.x`) and `win32 x64` for a normal 64-bit Windows laptop. The API runs at `http://127.0.0.1:3001/api/health`. Stop it with Ctrl+C. Demo accounts are local examples only; see the limits below.
 
@@ -271,7 +304,11 @@ Round 6 (hardening, no status-code or response-shape removals):
 - New i18n coverage tests: known errors return Hindi with `translationFallback:false`, unknown messages keep their English text with `translationFallback:true`, unsupported languages stay English, statuses are unchanged, and machine fields (acknowledgement number) are never translated.
 - New tests: audit-chain tamper detection (payload change and broken prevHash both invalidate), migration atomicity incl. forced-failure rollback on a temporary legacy database, jurisdiction provenance, language-input shapes, demo exit codes.
 
-## Clean-checkout verification record (15 October 2026)
+## Historical clean-checkout verification record (15 October 2026)
+
+For the current onboarding rehearsal, including install advisories, see the
+[11 December 2026 setup audit](docs/SETUP_AUDIT.md). The following is historical,
+not a claim that today's install has no vulnerabilities.
 
 Results below are from an actual fresh clone (no copied `node_modules`), not from an existing worktree.
 
