@@ -58,17 +58,8 @@ function hashPassword(pw) {
   const hash = crypto.scryptSync(String(pw), salt, 64).toString('hex')
   return `scrypt:${salt}:${hash}`
 }
-function verifyPassword(pw, stored) {
-  const parts = String(stored || '').split(':')
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false
-  const hash = crypto.scryptSync(String(pw), parts[1], 64)
-  const expected = Buffer.from(parts[2], 'hex')
-  return hash.length === expected.length && crypto.timingSafeEqual(hash, expected)
-}
-
-/* Async variant for login and signup: scrypt runs off the event loop so a burst of
-   login attempts cannot block other API requests. Sync verify stays for boot-time
-   migration/seeding only. */
+/* Password checks run scrypt off the event loop so login attempts cannot block
+   other API requests. */
 const scryptAsync = (pw, salt) => new Promise((resolve, reject) => crypto.scrypt(pw, salt, 64, (err, hash) => err ? reject(err) : resolve(hash)))
 async function verifyPasswordAsync(pw, stored) {
   const parts = String(stored || '').split(':')
