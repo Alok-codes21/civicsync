@@ -1,0 +1,57 @@
+{
+  "notice": "Three independent open-weight image detectors. The ensemble only raises a human-review flag: it never accepts, rejects or closes a complaint, and no single score is proof of authenticity.",
+  "agreementRequired": 2,
+  "models": [
+    {
+      "id": "capcheck_cifake_vit",
+      "label": "CapCheck CIFAKE ViT",
+      "file": "ai-image-detection.onnx",
+      "repo": "onnx-community/ai-image-detection-ONNX",
+      "revision": "e3cfe99f2841930a040a6281682c10c989965603",
+      "sourceFile": "onnx/model_quantized.onnx",
+      "sha256": "11a8189f453b9bd7f3bbb6527f8aa5a116e6b6559ca933951ed434abf6ac8d95",
+      "sizeBytes": 87333629,
+      "license": "Apache-2.0 per model card",
+      "trainedOn": "CIFAKE (Stable Diffusion 1.4 fakes vs CIFAR real)",
+      "input": { "name": "pixel_values", "size": 224, "mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5] },
+      "output": { "kind": "logits", "aiIndex": 1 },
+      "threshold": 0.5,
+      "attribution": ["Google ViT", "dima806/ai_vs_real_image_detection", "CapCheck", "ONNX Community"]
+    },
+    {
+      "id": "smogy_swin",
+      "label": "SMOGY Swin",
+      "file": "smogy-swin.onnx",
+      "repo": "onnx-community/SMOGY-Ai-images-detector-ONNX",
+      "revision": "3c65d8c3464715af0ae7bcd776740935a7d6217d",
+      "sourceFile": "onnx/model_quantized.onnx",
+      "sha256": "fc83abb9b35cc6c62c12e5e244c10844677513c716aebefa8dfac7a3ba8ecb36",
+      "sizeBytes": 93195226,
+      "license": "CC-BY-NC-4.0",
+      "trainedOn": "SMOGY AI-image detector (Swin transformer)",
+      "input": { "name": "pixel_values", "size": 224, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225] },
+      "output": { "kind": "logits", "aiIndex": 0 },
+      "threshold": 0.5,
+      "attribution": ["Smogy/SMOGY-Ai-images-detector", "ONNX Community"]
+    },
+    {
+      "id": "metaproof_v3",
+      "label": "MetaProof v3 (CLIP ViT-B/16)",
+      "file": "metaproof-v3.onnx",
+      "repo": "1anc6/metaproof-detector",
+      "revision": "a37a3e7f3169089fa42ccb2d8a1a660b4cdceee6",
+      "sourceFile": "detector.onnx",
+      "sha256": "b13acb7ed5f7f4e64bc5bda3a87def6be5ed0672fa41bc71a52a4ea4a1e8309f",
+      "sizeBytes": 120710187,
+      "license": "CC-BY-NC-SA-4.0",
+      "trainedOn": "Community Forensics plus 2025 Rapidata generator sets (Imagen 4, GPT-4o image, Seedream, Recraft, SD3)",
+      "input": { "name": "pixels", "size": 224, "mean": [0.48145466, 0.4578275, 0.40821073], "std": [0.26862954, 0.26130258, 0.27577711], "shorterSide": 256, "jpegQuality": 90 },
+      "output": { "kind": "probability", "name": "p_ai" },
+      "threshold": 0.91,
+      "attribution": ["MetaProof (1anc6)", "OpenAI CLIP ViT-B/16"]
+    }
+  ],
+  "licenceNote": "SMOGY and MetaProof weights are non-commercial licences (CC-BY-NC-4.0, CC-BY-NC-SA-4.0). Fine for a competition prototype that is not sold; replace them before any commercial use.",
+  "accuracyOnCivicPhotos": null,
+  "status": "optional experimental local inference, unvalidated"
+}

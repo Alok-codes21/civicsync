@@ -201,7 +201,7 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
     const escalationLevel=v=>{if(!['1','2','3'].includes(v))fail(400,'Escalation level must be 1, 2 or 3');return Number(v)}
     const numId=v=>{if(typeof v!=='string'||!/^[1-9]\d{0,9}$/.test(v))fail(400,'Invalid identifier');return Number(v)}
     const complaint=req=>{const c=get(req.params.id);if(!c)fail(404,'Complaint not found');return c}
-    route('get','/api/capabilities',()=>({version:2,evidenceNotice:trust.NOTICE,evidenceTrust:{reviewOnly:true,captureSessionTTLSeconds:120,liveCameraWithoutSession:'400_error',deviceIntegrity:'client_declared_unverified',provenance:'unsupported_local_validator_not_bundled'},demoMode:process.env.DEMO_MODE==='true',identity:{phoneNumber:'saved_unverified_no_otp_no_sms',aadhaar:'out_of_scope'},imageDetection:detector.status(),imageSimilarity:'local_dhash_review_only',predictiveRisk:'history_heuristic_not_trained',offlineSync:'idempotent_authenticated_intake',retention:'resolved_evidence_90_days_and_pii_redaction',otpPrototype:'not_connected_no_free_SMS_rail',gps:'client_asserted_not_attested',jurisdictions:jurisdiction.status().status,municipality:'Ghaziabad',demoRoutes:process.env.DEMO_ROUTES==='true',languages:['en','hi'],assistedIntake:true,notifications:'internal_queue_only'}))
+    route('get','/api/capabilities',()=>({version:2,evidenceNotice:trust.NOTICE,evidenceTrust:{reviewOnly:true,captureSessionTTLSeconds:120,liveCameraWithoutSession:'400_error',deviceIntegrity:'client_declared_unverified',provenance:'unsupported_local_validator_not_bundled'},demoMode:process.env.DEMO_MODE==='true',identity:{phoneNumber:'saved_unverified_no_otp_no_sms',aadhaar:'out_of_scope'},imageDetection:detector.status(),imageDetectionModels:detector.summary(),imageSimilarity:'local_dhash_review_only',predictiveRisk:'history_heuristic_not_trained',offlineSync:'idempotent_authenticated_intake',retention:'resolved_evidence_90_days_and_pii_redaction',otpPrototype:'not_connected_no_free_SMS_rail',gps:'client_asserted_not_attested',jurisdictions:jurisdiction.status().status,municipality:'Ghaziabad',demoRoutes:process.env.DEMO_ROUTES==='true',languages:['en','hi'],assistedIntake:true,notifications:'internal_queue_only'}))
     route('get','/api/translations',(req)=>({languages:['en','hi'],strings:require('./i18n.cjs').strings,regionalLanguages:'not_translated',coverage:'common errors and acknowledgement only; English fallback disclosed'}))
     route('get','/api/jurisdictions',()=>jurisdiction.status())
     route('get','/api/jurisdictions/officer-hints',(req,u)=>{if(!['reviewer','supervisor'].includes(u?.role))fail(403,'Reviewer or supervisor required');return require('./officer-hints.cjs').lookup(Number(req.query.ward))})
@@ -307,7 +307,7 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
         if(!uploadAllowed(u.username))return res.status(429).json({error:'Too many uploads. Try again in a few minutes.'})
         if(db.prepare('SELECT COUNT(*) n FROM evidence WHERE complaintId=?').get(c.id).n>=20)fail(429,'Maximum 20 evidence files per complaint')
         req.originalSha256=crypto.createHash('sha256').update(raw).digest('hex')
-        req.provenanceSignal=await provenance.inspectOriginal(raw)
+        req.provenanceSignal=await provenance.inspectOriginal(raw,{now:Date.now(),complaintLat:c.lat,complaintLon:c.lon,declaredCapturedTs:b.capturedTs})
         const bytes=await images.reencode(raw) // controlled copy: re-encoded, metadata stripped
         req.imageBytes=bytes
         req.imageInfo=await images.inspect(bytes)
@@ -323,7 +323,7 @@ module.exports = ({ db, hashPassword, fmtDate, fmtTs, PRIORITY_DAYS }) => {
       const bytes=req.imageBytes
       const loc=coordinates(b),now=Date.now(),sha=crypto.createHash('sha256').update(bytes).digest('hex')
       const info=req.imageInfo
-      const reasons=[req.aiSignal.reason,'EDIT_DETECTION_UNAVAILABLE','CAPTURE_METADATA_CLIENT_ASSERTED']
+      const reasons=[req.aiSignal.reason,...(req.provenanceSignal.signals||[]),'EDIT_DETECTION_UNAVAILABLE','CAPTURE_METADATA_CLIENT_ASSERTED']
       if(db.prepare('SELECT 1 FROM evidence WHERE sha=? OR originalSha256=?').get(sha,req.originalSha256))reasons.push('EXACT_PHOTO_REUSED')
       if(info.lowInformation)reasons.push('LOW_INFORMATION_IMAGE_SIMILARITY_UNRELIABLE')
       else if(db.prepare('SELECT dhash FROM evidence WHERE dhash IS NOT NULL AND lowInformation=0 AND ts>? ORDER BY ts DESC LIMIT 2000').all(now-90*86400000).some(e=>images.hamming(e.dhash,info.dhash)<=6))reasons.push('SIMILAR_PHOTO_REVIEW_REQUIRED')

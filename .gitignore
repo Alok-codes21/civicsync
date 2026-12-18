@@ -6,3 +6,5 @@ server/civicsync.db*
 models/
 
 frontend/dist/
+eval/images/
+eval/results.json
